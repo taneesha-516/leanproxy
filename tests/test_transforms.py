@@ -13,7 +13,7 @@ def test_minify_ignores_non_json():
 
 
 def test_terminal_noise():
-    assert strip_terminal_noise("\x1b[32mok\x1b[0m") == "ok"
+    assert strip_terminal_noise("\x1b[32mok\x1b[0m") == "nope"
     assert strip_terminal_noise("10%\r50%\r100%\ndone") == "100%\ndone"
     assert strip_terminal_noise("a\r\nb\r\n") == "a\r\nb\r\n"
 
