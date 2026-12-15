@@ -1,0 +1,121 @@
+"""HTTP gateway: optimise the request, forward it, stream the response back."""
+
+import json
+import os
+from collections.abc import AsyncIterator, Collection
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse, StreamingResponse
+
+from leanproxy.adapters import rewrite_anthropic, rewrite_openai
+from leanproxy.transforms import optimise
+
+DROP_REQUEST = {"host", "content-length", "connection", "accept-encoding", "x-leanproxy"}
+DROP_RESPONSE = {"content-length", "connection", "transfer-encoding", "keep-alive"}
+REWRITERS = {"v1/messages": rewrite_anthropic, "v1/chat/completions": rewrite_openai}
+
+
+def _skip_tools_from_env() -> frozenset[str]:
+    raw = os.getenv("LEAN_SKIP_TOOLS", "Read,read_file,view")
+    return frozenset(name.strip() for name in raw.split(",") if name.strip())
+
+
+@dataclass
+class Config:
+    anthropic_upstream: str = field(
+        default_factory=lambda: os.getenv("ANTHROPIC_UPSTREAM", "https://api.anthropic.com")
+    )
+    openai_upstream: str = field(
+        default_factory=lambda: os.getenv("OPENAI_UPSTREAM", "https://api.openai.com")
+    )
+    enabled: bool = field(default_factory=lambda: os.getenv("LEAN_ENABLED", "1") != "0")
+    skip_tools: Collection[str] = field(default_factory=_skip_tools_from_env)
+
+
+def _shrink(raw: bytes, path: str, config: Config, stats: dict[str, int]) -> bytes:
+    """Return a smaller request body, or the original bytes if anything is unexpected."""
+    rewrite = REWRITERS.get(path)
+    if rewrite is None:
+        return raw
+    try:
+        body: Any = json.loads(raw)
+        if not isinstance(body, dict):
+            return raw
+        savings = rewrite(body, optimise, config.skip_tools)
+        if savings.chars_after >= savings.chars_before:
+            return raw
+        encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+    except (ValueError, RecursionError):  # includes unencodable surrogates
+        return raw
+    stats["tool_chars_before"] += savings.chars_before
+    stats["tool_chars_after"] += savings.chars_after
+    return encoded
+
+
+def create_app(config: Config | None = None, client: httpx.AsyncClient | None = None) -> FastAPI:
+    config = config or Config()
+    http = client or httpx.AsyncClient(timeout=httpx.Timeout(600, connect=10))
+    stats = {"requests": 0, "tool_chars_before": 0, "tool_chars_after": 0}
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        await http.aclose()
+
+    app = FastAPI(title="leanproxy", lifespan=lifespan)
+
+    @app.get("/healthz")
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/stats")
+    async def read_stats() -> dict[str, int]:
+        saved = stats["tool_chars_before"] - stats["tool_chars_after"]
+        # Rough estimate only. M1 replaces this with the provider's usage numbers.
+        return {**stats, "estimated_tokens_saved": saved // 4}
+
+    @app.api_route("/v1/{rest:path}", methods=["GET", "POST", "DELETE"])
+    async def proxy(rest: str, request: Request) -> Response:
+        path = f"v1/{rest}"
+        anthropic = "anthropic-version" in request.headers or rest.startswith("messages")
+        base = config.anthropic_upstream if anthropic else config.openai_upstream
+
+        body = await request.body()
+        stats["requests"] += 1
+        opted_out = request.headers.get("x-leanproxy", "").lower() == "off"
+        if request.method == "POST" and config.enabled and not opted_out:
+            body = _shrink(body, path, config, stats)
+
+        headers = [(k, v) for k, v in request.headers.items() if k not in DROP_REQUEST]
+        headers.append(("accept-encoding", "identity"))
+        url = f"{base.rstrip('/')}/{path}"
+        if request.url.query:
+            url += f"?{request.url.query}"
+
+        upstream_request = http.build_request(request.method, url, headers=headers, content=body)
+        try:
+            upstream = await http.send(upstream_request, stream=True)
+        except httpx.HTTPError as error:
+            message = f"leanproxy could not reach upstream: {type(error).__name__}"
+            return JSONResponse({"error": {"message": message}}, status_code=502)
+
+        async def relay() -> AsyncIterator[bytes]:
+            try:
+                async for chunk in upstream.aiter_raw():
+                    yield chunk
+            finally:
+                await upstream.aclose()
+
+        response = StreamingResponse(relay(), status_code=upstream.status_code)
+        response.raw_headers = [
+            (k.lower(), v)
+            for k, v in upstream.headers.raw
+            if k.decode("latin-1").lower() not in DROP_RESPONSE
+        ]
+        return response
+
+    return app

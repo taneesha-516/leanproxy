@@ -1,0 +1,49 @@
+# leanproxy
+
+A proxy for Anthropic and OpenAI-compatible APIs that shrinks tool results before they are
+sent, without breaking the provider's prompt cache.
+
+## Run
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+leanproxy                      # listens on 127.0.0.1:8787
+```
+
+Point a client at it. Your API key is passed through and not stored.
+
+```bash
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8787
+export OPENAI_BASE_URL=http://127.0.0.1:8787/v1
+```
+
+`GET /stats` shows estimated savings. Send `x-leanproxy: off` to bypass one request.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ANTHROPIC_UPSTREAM` | `https://api.anthropic.com` | Where Anthropic-format requests go |
+| `OPENAI_UPSTREAM` | `https://api.openai.com` | Where other requests go (no `/v1`) |
+| `LEAN_ENABLED` | `1` | `0` forwards everything unchanged |
+| `LEAN_SKIP_TOOLS` | `Read,read_file,view` | Tools whose results must stay exact |
+| `LEAN_HOST`, `LEAN_PORT` | `127.0.0.1`, `8787` | Listen address |
+
+## Develop
+
+```bash
+ruff check . && ruff format --check . && mypy && pytest && python benchmarks/run.py
+```
+
+- Work on a branch, open a pull request, and get the other person's review.
+- Protect `main` in GitHub settings: require a pull request and the `check` and `docker` jobs.
+- Transforms must be pure functions. `tests/test_cache_safety.py` guards this.
+
+## Current limits (v0)
+
+- Only tool results in `/v1/messages` and `/v1/chat/completions` are rewritten. Other paths,
+  including `/v1/responses`, pass through unchanged.
+- An agent that reads a file through a shell command (`cat config.json`) gets the shrunk text,
+  so a later exact-match edit of that file can fail. Add the shell tool to `LEAN_SKIP_TOOLS`
+  if you see this.
+- Savings on `/stats` are a characters/4 estimate, not billed tokens.
+- There is no access control. Do not expose the port to a network.
