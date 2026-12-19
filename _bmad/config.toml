@@ -1,0 +1,8 @@
+[core]
+project_name = "bmad-setup-2bc43b"
+
+[modules.core-tools]
+design_system = ""
+
+[modules.method]
+repo_topology = "monorepo"
