@@ -21,6 +21,7 @@ packages = ["src/leanproxy"]
 
 [tool.ruff]
 line-length = 100
+extend-exclude = ["_bmad"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
