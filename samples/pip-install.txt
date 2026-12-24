@@ -1,0 +1,141 @@
+Using CPython 3.14.0
+Creating virtual environment at: ~\AppData\Local\Temp\claude\s\090861415746\scratchpad\work\venv
+Activate with: ~\AppData\Local\Temp\claude\s\090861415746\scratchpad\work\venv\Scripts\activate
+DEBUG Project is contained in non-workspace project: `~\Downloads\leanproxy`
+DEBUG Found workspace root: `~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b`
+DEBUG Adding root workspace member: `~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b`
+DEBUG Skipping `pyproject.toml` in `~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b` (no `[tool.uv]` section)
+DEBUG Skipping `pyproject.toml` in `~\Downloads\leanproxy` (no `[tool.uv]` section)
+DEBUG Searching for user configuration in: `~\AppData\Roaming\uv\uv.toml`
+DEBUG uv 0.11.25 (1fc7de7c4 2026-06-26 x86_64-pc-windows-msvc)
+DEBUG Checking for Python interpreter in directory `~\AppData\Local\Temp\claude\s\090861415746\scratchpad\work\venv`
+Using Python 3.14.0 environment at: ~\AppData\Local\Temp\claude\s\090861415746\scratchpad\work\venv
+DEBUG At least one requirement is not satisfied: httpx
+DEBUG Using request connect timeout of 10s and read timeout of 30s
+DEBUG Solving with installed Python version: 3.14
+DEBUG Solving with target Python version: >=3.14
+DEBUG Adding direct dependency: fastapi*
+DEBUG Adding direct dependency: httpx*
+DEBUG Found fresh response for: https://pypi.org/simple/fastapi/
+DEBUG Found fresh response for: https://pypi.org/simple/httpx/
+DEBUG Searching for a compatible version of fastapi (*)
+DEBUG Selecting: fastapi==0.168.4 [compatible] (fastapi-0.168.4-py3-none-any.whl)
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/82/c6/dddba524648da23345e446e6413530474e19e44122dba752d34ae7c4ae57/httpx-0.29.0-py3-none-any.whl.metadata
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/39/36/29dcafbb49f78f9aa9b421c2f3594de4490cff8e69edeb464cdf4ce4b2ae/fastapi-0.168.4-py3-none-any.whl.metadata
+DEBUG Adding transitive dependency for fastapi==0.168.4: starlette>=1.6.0
+DEBUG Adding transitive dependency for fastapi==0.168.4: anyio>=4.1.0
+DEBUG Adding transitive dependency for fastapi==0.168.4: pydantic>=2.9.0
+DEBUG Adding transitive dependency for fastapi==0.168.4: typing-extensions>=4.13.0
+DEBUG Adding transitive dependency for fastapi==0.168.4: typing-inspection>=0.4.2
+DEBUG Adding transitive dependency for fastapi==0.168.4: annotated-doc>=0.0.2
+DEBUG Adding transitive dependency for fastapi==0.168.4: opentelemetry-api>=1.44.0
+DEBUG Searching for a compatible version of httpx (*)
+DEBUG Selecting: httpx==0.29.0 [compatible] (httpx-0.29.0-py3-none-any.whl)
+DEBUG Adding transitive dependency for httpx==0.29.0: anyio*
+DEBUG Adding transitive dependency for httpx==0.29.0: certifi*
+DEBUG Adding transitive dependency for httpx==0.29.0: httpcore>=1.dev0, <2.dev0
+DEBUG Adding transitive dependency for httpx==0.29.0: idna*
+DEBUG Found fresh response for: https://pypi.org/simple/anyio/
+DEBUG Found fresh response for: https://pypi.org/simple/starlette/
+DEBUG Found fresh response for: https://pypi.org/simple/typing-inspection/
+DEBUG Searching for a compatible version of starlette (>=1.6.0)
+DEBUG Selecting: starlette==1.11.2 [compatible] (starlette-1.11.2-py3-none-any.whl)
+DEBUG Found fresh response for: https://pypi.org/simple/annotated-doc/
+DEBUG Found fresh response for: https://pypi.org/simple/typing-extensions/
+DEBUG Found fresh response for: https://pypi.org/simple/opentelemetry-api/
+DEBUG Found fresh response for: https://pypi.org/simple/pydantic/
+DEBUG Found fresh response for: https://pypi.org/simple/certifi/
+DEBUG Found fresh response for: https://pypi.org/simple/httpcore/
+DEBUG Found fresh response for: https://pypi.org/simple/idna/
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/de/0c/ea2544850a7c135e15033a5c7a8e7211136184b7ae63e2239d557c2b3019/typing_inspection-0.4.5-py3-none-any.whl.metadata
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/5e/b1/9530d6bee606979d54501adcc767d958a38929827f11a524b0d93429d2ad/annotated_doc-0.0.7-py3-none-any.whl.metadata
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl.metadata
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/4f/c5/fe416a5a1e7666ad242bfe3fc875a3e0bc41636d0dbe55392ea6cabdda36/starlette-1.11.2-py3-none-any.whl.metadata
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/8a/8c/824a686c4ba815ddb0722f9e66272088bccd4e1ae1d2f7015375e4a4fc7f/pydantic-2.14.4-py3-none-any.whl.metadata
+DEBUG Adding transitive dependency for starlette==1.11.2: anyio>=4.0.0, <5
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl.metadata
+DEBUG Searching for a compatible version of anyio (>=4.1.0, <5)
+DEBUG Selecting: anyio==4.16.0 [compatible] (anyio-4.16.0-py3-none-any.whl)
+DEBUG Adding transitive dependency for anyio==4.16.0: idna>=2.8
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/df/7a/5fb1f2575720f2eede57a24fa0b30a44b12e38d3ca1ca1268a4df2b6475b/opentelemetry_api-1.46.2-py3-none-any.whl.metadata
+DEBUG Adding transitive dependency for anyio==4.16.0: typing-extensions{python_full_version < '3.15'}>=4.16.0
+DEBUG Searching for a compatible version of pydantic (>=2.9.0)
+DEBUG Selecting: pydantic==2.14.4 [compatible] (pydantic-2.14.4-py3-none-any.whl)
+DEBUG Adding transitive dependency for pydantic==2.14.4: annotated-types>=0.6.0
+DEBUG Adding transitive dependency for pydantic==2.14.4: pydantic-core>=2.50.5, <2.50.5+
+DEBUG Adding transitive dependency for pydantic==2.14.4: typing-extensions>=4.16.0
+DEBUG Adding transitive dependency for pydantic==2.14.4: typing-inspection>=0.4.4
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl.metadata
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl.metadata
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl.metadata
+DEBUG Found fresh response for: https://pypi.org/simple/annotated-types/
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl.metadata
+DEBUG Found fresh response for: https://pypi.org/simple/pydantic-core/
+DEBUG Searching for a compatible version of pydantic-core (>=2.50.5, <2.50.5+)
+DEBUG Selecting: pydantic-core==2.50.5 [compatible] (pydantic_core-2.50.5-cp314-cp314-win_amd64.whl)
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/bd/da/feb489c6252364355d1f314a284a542cd6788cebe83f9507d4af81c95f4a/pydantic_core-2.50.5-cp314-cp314-win_amd64.whl.metadata
+DEBUG Adding transitive dependency for pydantic-core==2.50.5: typing-extensions>=4.16.0
+DEBUG Searching for a compatible version of typing-extensions (>=4.16.0)
+DEBUG Selecting: typing-extensions==4.16.0 [compatible] (typing_extensions-4.16.0-py3-none-any.whl)
+DEBUG Searching for a compatible version of typing-extensions{python_full_version < '3.15'} (>=4.16.0)
+DEBUG Selecting: typing-extensions==4.16.0 [compatible] (typing_extensions-4.16.0-py3-none-any.whl)
+DEBUG Adding transitive dependency for typing-extensions==4.16.0: typing-extensions==4.16.0
+DEBUG Adding transitive dependency for typing-extensions==4.16.0: typing-extensions{python_full_version < '3.15'}==4.16.0
+DEBUG Searching for a compatible version of typing-extensions{python_full_version < '3.15'} (==4.16.0)
+DEBUG Selecting: typing-extensions==4.16.0 [compatible] (typing_extensions-4.16.0-py3-none-any.whl)
+DEBUG Searching for a compatible version of typing-inspection (>=0.4.4)
+DEBUG Selecting: typing-inspection==0.4.5 [compatible] (typing_inspection-0.4.5-py3-none-any.whl)
+DEBUG Adding transitive dependency for typing-inspection==0.4.5: typing-extensions>=4.15.0
+DEBUG Searching for a compatible version of annotated-doc (>=0.0.2)
+DEBUG Selecting: annotated-doc==0.0.7 [compatible] (annotated_doc-0.0.7-py3-none-any.whl)
+DEBUG Searching for a compatible version of opentelemetry-api (>=1.44.0)
+DEBUG Selecting: opentelemetry-api==1.46.2 [compatible] (opentelemetry_api-1.46.2-py3-none-any.whl)
+DEBUG Adding transitive dependency for opentelemetry-api==1.46.2: typing-extensions>=4.5.0
+DEBUG Searching for a compatible version of certifi (*)
+DEBUG Selecting: certifi==2026.11.20 [compatible] (certifi-2026.11.20-py3-none-any.whl)
+DEBUG Searching for a compatible version of httpcore (>=1.dev0, <2.dev0)
+DEBUG Selecting: httpcore==1.0.9 [compatible] (httpcore-1.0.9-py3-none-any.whl)
+DEBUG Adding transitive dependency for httpcore==1.0.9: certifi*
+DEBUG Adding transitive dependency for httpcore==1.0.9: h11>=0.16
+DEBUG Searching for a compatible version of idna (>=2.8)
+DEBUG Selecting: idna==3.22 [compatible] (idna-3.22-py3-none-any.whl)
+DEBUG Searching for a compatible version of annotated-types (>=0.6.0)
+DEBUG Selecting: annotated-types==0.8.0 [compatible] (annotated_types-0.8.0-py3-none-any.whl)
+DEBUG Found fresh response for: https://pypi.org/simple/h11/
+DEBUG Searching for a compatible version of h11 (>=0.16)
+DEBUG Selecting: h11==0.16.0 [compatible] (h11-0.16.0-py3-none-any.whl)
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl.metadata
+DEBUG Tried 15 versions: annotated-doc 1, annotated-types 1, anyio 1, certifi 1, fastapi 1, h11 1, httpcore 1, httpx 1, idna 1, opentelemetry-api 1, pydantic 1, pydantic-core 1, starlette 1, typing-extensions 1, typing-inspection 1
+DEBUG marker environment resolution took 0.036s
+Resolved 15 packages in 36ms
+DEBUG Registry requirement already cached: idna==3.22
+DEBUG Registry requirement already cached: annotated-doc==0.0.7
+DEBUG Registry requirement already cached: pydantic-core==2.50.5
+DEBUG Registry requirement already cached: httpcore==1.0.9
+DEBUG Registry requirement already cached: fastapi==0.168.4
+DEBUG Registry requirement already cached: anyio==4.16.0
+DEBUG Registry requirement already cached: typing-inspection==0.4.5
+DEBUG Registry requirement already cached: annotated-types==0.8.0
+DEBUG Registry requirement already cached: pydantic==2.14.4
+DEBUG Registry requirement already cached: certifi==2026.11.20
+DEBUG Registry requirement already cached: httpx==0.29.0
+DEBUG Registry requirement already cached: h11==0.16.0
+DEBUG Registry requirement already cached: typing-extensions==4.16.0
+DEBUG Registry requirement already cached: opentelemetry-api==1.46.2
+DEBUG Registry requirement already cached: starlette==1.11.2
+Installed 15 packages in 332ms
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + certifi==2026.11.20
+ + fastapi==0.168.4
+ + h11==0.16.0
+ + httpcore==1.0.9
+ + httpx==0.29.0
+ + idna==3.22
+ + opentelemetry-api==1.46.2
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + starlette==1.11.2
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5

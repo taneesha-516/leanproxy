@@ -1,0 +1,85 @@
+======================================= test session starts =======================================
+platform win32 -- Python 3.14.0, pytest-9.2.0, pluggy-1.7.0 -- ~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: ~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b
+configfile: pyproject.toml
+plugins: anyio-4.16.0
+collecting ... collected 17 items
+
+tests/test_cache_safety.py::test_anthropic_prefix_is_stable PASSED                           [  5%]
+tests/test_cache_safety.py::test_openai_prefix_is_stable PASSED                              [ 11%]
+tests/test_proxy.py::test_anthropic_is_shrunk_and_stream_is_relayed PASSED                   [ 17%]
+tests/test_proxy.py::test_file_reads_are_not_touched PASSED                                  [ 23%]
+tests/test_proxy.py::test_opt_out_header PASSED                                              [ 29%]
+tests/test_proxy.py::test_openai_goes_to_openai PASSED                                       [ 35%]
+tests/test_proxy.py::test_unchanged_and_invalid_bodies_pass_through_byte_for_byte PASSED     [ 41%]
+tests/test_proxy.py::test_unreachable_upstream_returns_502 PASSED                            [ 47%]
+tests/test_transforms.py::test_minify_keeps_values_exactly PASSED                            [ 52%]
+tests/test_transforms.py::test_minify_ignores_non_json PASSED                                [ 58%]
+tests/test_transforms.py::test_terminal_noise PASSED                                         [ 64%]
+tests/test_transforms.py::test_collapse_repeats PASSED                                       [ 70%]
+tests/test_transforms.py::test_short_runs_are_left_alone PASSED                              [ 76%]
+tests/test_transforms.py::test_optimise_never_grows_and_is_stable PASSED                     [ 82%]
+::test_ok PASSED                                                                             [ 88%]
+::test_fail FAILED                                                                           [ 94%]
+::test_boom FAILED                                                                           [100%]
+
+============================================ FAILURES =============================================
+____________________________________________ test_fail ____________________________________________
+
+    def test_fail():
+>       assert {'a': 1, 'b': [1, 2, 3]} == {'a': 1, 'b': [1, 2, 4]}
+E       AssertionError: assert {'a': 1, 'b': [1, 2, 3]} == {'a': 1, 'b': [1, 2, 4]}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'b': [1, 2, 3]} != {'b': [1, 2, 4]}
+E         
+E         Full diff: (-: missing in left side, +: extra in left side)
+E           {...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+..\..\..\..\..\AppData\Local\Temp\claude\s\090861415746\scratchpad\work\test_broken.py:7: AssertionError
+____________________________________________ test_boom ____________________________________________
+
+    def test_boom():
+>       json.loads('{bad')
+
+..\..\..\..\..\AppData\Local\Temp\claude\s\090861415746\scratchpad\work\test_broken.py:10: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\..\..\..\..\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\__init__.py:346: in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\..\..\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\decoder.py:345: in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <json.decoder.JSONDecoder object at 0x00000228ECF10440>, s = '{bad', idx = 0
+
+    def raw_decode(self, s, idx=0):
+        """Decode a JSON document from ``s`` (a ``str`` beginning with
+        a JSON document) and return a 2-tuple of the Python
+        representation and the index in ``s`` where the document ended.
+    
+        This can be used to decode a JSON document from a string that may
+        have extraneous data at the end.
+    
+        """
+        try:
+>           obj, end = self.scan_once(s, idx)
+                       ^^^^^^^^^^^^^^^^^^^^^^
+E           json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+
+..\..\..\..\..\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\json\decoder.py:361: JSONDecodeError
+======================================== warnings summary =========================================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  ~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+===================================== short test summary info =====================================
+FAILED ::test_fail - AssertionError: assert {'a': 1, 'b': [1, 2, 3]} == {'a': 1, 'b': [1, 2, 4]}
+FAILED ::test_boom - json.decoder.JSONDecodeError: Expecting property name enclosed in double quo...
+============================= 2 failed, 15 passed, 1 warning in 6.61s =============================

@@ -1,0 +1,101 @@
+DEBUG Project is contained in non-workspace project: `~\Downloads\leanproxy`
+DEBUG Found workspace root: `~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b`
+DEBUG Adding root workspace member: `~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b`
+DEBUG Skipping `pyproject.toml` in `~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b` (no `[tool.uv]` section)
+DEBUG Skipping `pyproject.toml` in `~\Downloads\leanproxy` (no `[tool.uv]` section)
+DEBUG Searching for user configuration in: `~\AppData\Roaming\uv\uv.toml`
+DEBUG uv 0.11.25 (1fc7de7c4 2026-06-26 x86_64-pc-windows-msvc)
+DEBUG Project is contained in non-workspace project: `~\Downloads\leanproxy`
+DEBUG Found workspace root: `~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b`
+DEBUG Adding root workspace member: `~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b`
+DEBUG No Python version file found in ancestors of working directory: ~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b
+DEBUG Searching for Python >=3.11 in virtual environments, managed installations, search path, or registry
+DEBUG Found `cpython-3.14.0-windows-x86_64-none` at `~\Downloads\leanproxy\.claude\worktrees\bmad-setup-2bc43b\.venv\Scripts\python.exe` (active virtual environment)
+DEBUG Using request connect timeout of 10s and read timeout of 30s
+DEBUG Not using `uv_build` direct build for `.` because `build_system.build-backend` is not `uv_build`, but `hatchling.build`
+Building source distribution...
+DEBUG Using base executable for virtual environment: ~\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\python.exe
+DEBUG Resolving build requirements
+DEBUG Solving with installed Python version: 3.14
+DEBUG Solving with target Python version: >=3.14
+DEBUG Adding direct dependency: hatchling*
+DEBUG Found fresh response for: https://pypi.org/simple/hatchling/
+DEBUG Searching for a compatible version of hatchling (*)
+DEBUG Selecting: hatchling==1.33.0 [compatible] (hatchling-1.33.0-py3-none-any.whl)
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/32/64/4afe5dd77b2939a93e8c9513f8082dbd049ecba9c1484a379a0f6ae29d6b/hatchling-1.33.0-py3-none-any.whl.metadata
+DEBUG Adding transitive dependency for hatchling==1.33.0: packaging>=24.2
+DEBUG Adding transitive dependency for hatchling==1.33.0: pathspec>=0.10.1
+DEBUG Adding transitive dependency for hatchling==1.33.0: pluggy>=1.0.0
+DEBUG Adding transitive dependency for hatchling==1.33.0: tomlkit>=0.11.1
+DEBUG Adding transitive dependency for hatchling==1.33.0: trove-classifiers*
+DEBUG Found fresh response for: https://pypi.org/simple/packaging/
+DEBUG Searching for a compatible version of packaging (>=24.2)
+DEBUG Selecting: packaging==26.4 [compatible] (packaging-26.4-py3-none-any.whl)
+DEBUG Found fresh response for: https://pypi.org/simple/pathspec/
+DEBUG Found fresh response for: https://pypi.org/simple/tomlkit/
+DEBUG Found fresh response for: https://pypi.org/simple/pluggy/
+DEBUG Found fresh response for: https://pypi.org/simple/trove-classifiers/
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl.metadata
+DEBUG Searching for a compatible version of pathspec (>=0.10.1)
+DEBUG Selecting: pathspec==1.1.1 [compatible] (pathspec-1.1.1-py3-none-any.whl)
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/f1/d9/7fb5aa316bc299258e68c73ba3bddbc499654a07f151cba08f6153988714/pathspec-1.1.1-py3-none-any.whl.metadata
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/c3/49/6b0a22e69c844c0b18cb66c206bdd791693d0cf845badc5f84e6448f2192/tomlkit-0.15.3-py3-none-any.whl.metadata
+DEBUG Searching for a compatible version of pluggy (>=1.0.0)
+DEBUG Selecting: pluggy==1.7.0 [compatible] (pluggy-1.7.0-py3-none-any.whl)
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/30/81/0da8afb52a71d0a4f2bd3152357b1a441e393b286374802b9d3addab4ab5/trove_classifiers-2026.9.21.13-py3-none-any.whl.metadata
+DEBUG Found fresh response for: https://files.pythonhosted.org/packages/40/9e/2b38731e0fc536806f16490e1a12d7f0dc2a1235aa8cc07bcc75416a7daa/pluggy-1.7.0-py3-none-any.whl.metadata
+DEBUG Searching for a compatible version of tomlkit (>=0.11.1)
+DEBUG Selecting: tomlkit==0.15.3 [compatible] (tomlkit-0.15.3-py3-none-any.whl)
+DEBUG Searching for a compatible version of trove-classifiers (*)
+DEBUG Selecting: trove-classifiers==2026.9.21.13 [compatible] (trove_classifiers-2026.9.21.13-py3-none-any.whl)
+DEBUG Tried 6 versions: hatchling 1, packaging 1, pathspec 1, pluggy 1, tomlkit 1, trove-classifiers 1
+DEBUG marker environment resolution took 0.019s
+DEBUG Installing in pluggy==1.7.0, hatchling==1.33.0, tomlkit==0.15.3, trove-classifiers==2026.9.21.13, packaging==26.4, pathspec==1.1.1 in ~\AppData\Local\uv\cache\builds-v0\.tmpC9zmyE
+DEBUG Registry requirement already cached: pluggy==1.7.0
+DEBUG Registry requirement already cached: hatchling==1.33.0
+DEBUG Registry requirement already cached: tomlkit==0.15.3
+DEBUG Registry requirement already cached: trove-classifiers==2026.9.21.13
+DEBUG Registry requirement already cached: packaging==26.4
+DEBUG Registry requirement already cached: pathspec==1.1.1
+DEBUG Installing build requirements: pluggy==1.7.0, hatchling==1.33.0, tomlkit==0.15.3, trove-classifiers==2026.9.21.13, packaging==26.4, pathspec==1.1.1
+DEBUG Creating PEP 517 build environment
+DEBUG Calling `hatchling.build.get_requires_for_build_sdist()`
+DEBUG Calling `hatchling.build.build_sdist("~\\AppData\\Local\\Temp\\claude\\s\\090861415746\\scratchpad\\work\\dist", {})`
+Building wheel from source distribution...
+DEBUG Using base executable for virtual environment: ~\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\python.exe
+DEBUG Resolving build requirements
+DEBUG Solving with installed Python version: 3.14
+DEBUG Solving with target Python version: >=3.14
+DEBUG Adding direct dependency: hatchling*
+DEBUG Searching for a compatible version of hatchling (*)
+DEBUG Selecting: hatchling==1.33.0 [compatible] (hatchling-1.33.0-py3-none-any.whl)
+DEBUG Adding transitive dependency for hatchling==1.33.0: packaging>=24.2
+DEBUG Adding transitive dependency for hatchling==1.33.0: pathspec>=0.10.1
+DEBUG Adding transitive dependency for hatchling==1.33.0: pluggy>=1.0.0
+DEBUG Adding transitive dependency for hatchling==1.33.0: tomlkit>=0.11.1
+DEBUG Adding transitive dependency for hatchling==1.33.0: trove-classifiers*
+DEBUG Searching for a compatible version of packaging (>=24.2)
+DEBUG Selecting: packaging==26.4 [compatible] (packaging-26.4-py3-none-any.whl)
+DEBUG Searching for a compatible version of pathspec (>=0.10.1)
+DEBUG Selecting: pathspec==1.1.1 [compatible] (pathspec-1.1.1-py3-none-any.whl)
+DEBUG Searching for a compatible version of pluggy (>=1.0.0)
+DEBUG Selecting: pluggy==1.7.0 [compatible] (pluggy-1.7.0-py3-none-any.whl)
+DEBUG Searching for a compatible version of tomlkit (>=0.11.1)
+DEBUG Selecting: tomlkit==0.15.3 [compatible] (tomlkit-0.15.3-py3-none-any.whl)
+DEBUG Searching for a compatible version of trove-classifiers (*)
+DEBUG Selecting: trove-classifiers==2026.9.21.13 [compatible] (trove_classifiers-2026.9.21.13-py3-none-any.whl)
+DEBUG Tried 6 versions: hatchling 1, packaging 1, pathspec 1, pluggy 1, tomlkit 1, trove-classifiers 1
+DEBUG marker environment resolution took 0.000s
+DEBUG Installing in pluggy==1.7.0, hatchling==1.33.0, tomlkit==0.15.3, trove-classifiers==2026.9.21.13, packaging==26.4, pathspec==1.1.1 in ~\AppData\Local\uv\cache\builds-v0\.tmpU1MFNC
+DEBUG Registry requirement already cached: pluggy==1.7.0
+DEBUG Registry requirement already cached: hatchling==1.33.0
+DEBUG Registry requirement already cached: tomlkit==0.15.3
+DEBUG Registry requirement already cached: trove-classifiers==2026.9.21.13
+DEBUG Registry requirement already cached: packaging==26.4
+DEBUG Registry requirement already cached: pathspec==1.1.1
+DEBUG Installing build requirements: pluggy==1.7.0, hatchling==1.33.0, tomlkit==0.15.3, trove-classifiers==2026.9.21.13, packaging==26.4, pathspec==1.1.1
+DEBUG Creating PEP 517 build environment
+DEBUG Calling `hatchling.build.get_requires_for_build_wheel()`
+DEBUG Calling `hatchling.build.build_wheel("~\\AppData\\Local\\Temp\\claude\\s\\090861415746\\scratchpad\\work\\dist", {}, None)`
+Successfully built ~\AppData\Local\Temp\claude\s\090861415746\scratchpad\work\dist\leanproxy-0.1.0.tar.gz
+Successfully built ~\AppData\Local\Temp\claude\s\090861415746\scratchpad\work\dist\leanproxy-0.1.0-py3-none-any.whl

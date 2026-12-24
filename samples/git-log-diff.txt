@@ -1,0 +1,611 @@
+commit 07286d3cf8f684907c0421a1d6fe8426529f9265
+Author: user <user@example.com>
+Date:   Sat Dec 19 15:15:56 2026 +0530
+
+    chore: set up BMad and add AGENTS.md
+    
+    Co-Authored-By: Claude Sonnet 5.5 <user@example.com>
+
+diff --git a/AGENTS.md b/AGENTS.md
+new file mode 100644
+index 0000000..1b2a6ee
+--- /dev/null
++++ b/AGENTS.md
+@@ -0,0 +1,30 @@
++<!-- bmad:context -->
++<!-- Verified 2026-12-19 against 0706dbc. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
++
++## leanproxy
++
++Local proxy that shrinks tool results in Anthropic and OpenAI API requests without breaking the provider's prompt cache. Python 3.11+, FastAPI, httpx; ruff, strict mypy, pytest. Plan and weekly goals: `docs/build-guide.pdf`.
++
++## Policy
++
++- Transforms are pure `str -> str`: no clock, randomness or state. Never change how an earlier message is sent; `tests/test_cache_safety.py` must pass.
++- Never rewrite file-read results (`LEAN_SKIP_TOOLS`), user text, system prompts, tool definitions or AI replies.
++- Never log message text or API keys.
++- On unexpected data, forward the request unchanged instead of raising.
++- Never push to `main`. Use a branch `story/<epic.story>-<name>`; a PR needs partner review and green CI.
++- The proxy has no auth: bind 127.0.0.1 only, except inside Docker.
++
++## Where things are
++
++- Gateway (Dev A): `app.py`, `adapters.py`, planned `usage.py`, `cli.py`. Shrinker (Dev B): `transforms.py`, planned `store.py`, benchmark in `benchmarks/run.py`. Edit the other dev's files only through their PR review.
++- Handover contract: adapters call `rewrite_anthropic/openai(body, transform, skip_tools) -> Savings`. Change its signature only with both devs.
++
++## Running and verifying
++
++- Before a PR run the full chain from README "Develop", not `pytest` alone; CI also runs ruff, mypy and `benchmarks/run.py`.
++- Every story adds tests. Keep a build session near 500 changed lines; split bigger work.
++
++## Known pitfalls
++
++- A shell `cat file` result is shrunk, so a later exact-match edit can fail with "old text not found". Add that shell tool to `LEAN_SKIP_TOOLS` instead of narrowing the transform.
++<!-- /bmad:context -->
+
+commit 0706dbc0707dd36a6b39fdd11c23a460c7d78777
+Author: user <user@example.com>
+Date:   Tue Dec 15 22:11:44 2026 +0530
+
+    chore: starter proxy with CI
+
+diff --git a/pyproject.toml b/pyproject.toml
+new file mode 100644
+index 0000000..95eeaa8
+--- /dev/null
++++ b/pyproject.toml
+@@ -0,0 +1,33 @@
++[build-system]
++requires = ["hatchling"]
++build-backend = "hatchling.build"
++
++[project]
++name = "leanproxy"
++version = "0.1.0"
++description = "Cache-safe, token-saving proxy for LLM APIs"
++readme = "README.md"
++requires-python = ">=3.11"
++dependencies = ["fastapi>=0.115", "httpx>=0.27", "uvicorn>=0.30"]
++
++[project.optional-dependencies]
++dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
++
++[project.scripts]
++leanproxy = "leanproxy.__main__:main"
++
++[tool.hatch.build.targets.wheel]
++packages = ["src/leanproxy"]
++
++[tool.ruff]
++line-length = 100
++
++[tool.ruff.lint]
++select = ["E", "F", "I", "UP", "B"]
++
++[tool.mypy]
++strict = true
++packages = ["leanproxy"]
++
++[tool.pytest.ini_options]
++testpaths = ["tests"]
+diff --git a/src/leanproxy/__init__.py b/src/leanproxy/__init__.py
+new file mode 100644
+index 0000000..1f18c82
+--- /dev/null
++++ b/src/leanproxy/__init__.py
+@@ -0,0 +1,3 @@
++"""A cache-safe, token-saving proxy for LLM APIs."""
++
++__version__ = "0.1.0"
+diff --git a/src/leanproxy/__main__.py b/src/leanproxy/__main__.py
+new file mode 100644
+index 0000000..fd36cb3
+--- /dev/null
++++ b/src/leanproxy/__main__.py
+@@ -0,0 +1,18 @@
++import os
++
++import uvicorn
++
++from leanproxy.app import create_app
++
++
++def main() -> None:
++    # Local-only by default: anyone who can reach the port can use the proxy.
++    uvicorn.run(
++        create_app(),
++        host=os.getenv("LEAN_HOST", "127.0.0.1"),
++        port=int(os.getenv("LEAN_PORT", "8787")),
++    )
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/src/leanproxy/adapters.py b/src/leanproxy/adapters.py
+new file mode 100644
+index 0000000..0e2c573
+--- /dev/null
++++ b/src/leanproxy/adapters.py
+@@ -0,0 +1,75 @@
++"""Find tool results in each API format and rewrite only those.
++
++User text, system prompts, tool definitions and model output are never touched.
++This module is the contract between the gateway (Dev A) and the optimiser (Dev B).
++"""
++
++from collections.abc import Callable, Collection
++from dataclasses import dataclass
++from typing import Any
++
++Transform = Callable[[str], str]
++
++
++@dataclass
++class Savings:
++    chars_before: int = 0
++    chars_after: int = 0
++
++
++def _rewrite_content(content: Any, transform: Transform, savings: Savings) -> Any:
++    """Content is either a string or a list of typed parts."""
++    if isinstance(content, str):
++        new = transform(content)
++        savings.chars_before += len(content)
++        savings.chars_after += len(new)
++        return new
++    if isinstance(content, list):
++        return [
++            {**part, "text": _rewrite_content(part["text"], transform, savings)}
++            if isinstance(part, dict)
++            and part.get("type") == "text"
++            and isinstance(part.get("text"), str)
++            else part
++            for part in content
++        ]
++    return content
++
++
++def _dicts(value: Any) -> list[dict[str, Any]]:
++    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
++
++
++def rewrite_anthropic(
++    body: dict[str, Any], transform: Transform, skip_tools: Collection[str]
++) -> Savings:
++    """Rewrite tool_result blocks of a Messages API request in place."""
++    savings = Savings()
++    names: dict[str, str] = {}
++    for message in _dicts(body.get("messages")):
++        for block in _dicts(message.get("content")):
++            if block.get("type") == "tool_use":
++                names[str(block.get("id"))] = str(block.get("name"))
++            elif block.get("type") == "tool_result" and "content" in block:
++                if names.get(str(block.get("tool_use_id"))) in skip_tools:
++                    continue
++                block["content"] = _rewrite_content(block["content"], transform, savings)
++    return savings
++
++
++def rewrite_openai(
++    body: dict[str, Any], transform: Transform, skip_tools: Collection[str]
++) -> Savings:
++    """Rewrite role=tool messages of a Chat Completions request in place."""
++    savings = Savings()
++    names: dict[str, str] = {}
++    for message in _dicts(body.get("messages")):
++        for call in _dicts(message.get("tool_calls")):
++            function = call.get("function")
++            if isinstance(function, dict):
++                names[str(call.get("id"))] = str(function.get("name"))
++        if message.get("role") == "tool" and "content" in message:
++            if names.get(str(message.get("tool_call_id"))) in skip_tools:
++                continue
++            message["content"] = _rewrite_content(message["content"], transform, savings)
++    return savings
+diff --git a/src/leanproxy/app.py b/src/leanproxy/app.py
+new file mode 100644
+index 0000000..a2b04d4
+--- /dev/null
++++ b/src/leanproxy/app.py
+@@ -0,0 +1,121 @@
++"""HTTP gateway: optimise the request, forward it, stream the response back."""
++
++import json
++import os
++from collections.abc import AsyncIterator, Collection
++from contextlib import asynccontextmanager
++from dataclasses import dataclass, field
++from typing import Any
++
++import httpx
++from fastapi import FastAPI, Request, Response
++from fastapi.responses import JSONResponse, StreamingResponse
++
++from leanproxy.adapters import rewrite_anthropic, rewrite_openai
++from leanproxy.transforms import optimise
++
++DROP_REQUEST = {"host", "content-length", "connection", "accept-encoding", "x-leanproxy"}
++DROP_RESPONSE = {"content-length", "connection", "transfer-encoding", "keep-alive"}
++REWRITERS = {"v1/messages": rewrite_anthropic, "v1/chat/completions": rewrite_openai}
++
++
++def _skip_tools_from_env() -> frozenset[str]:
++    raw = os.getenv("LEAN_SKIP_TOOLS", "Read,read_file,view")
++    return frozenset(name.strip() for name in raw.split(",") if name.strip())
++
++
++@dataclass
++class Config:
++    anthropic_upstream: str = field(
++        default_factory=lambda: os.getenv("ANTHROPIC_UPSTREAM", "https://api.anthropic.com")
++    )
++    openai_upstream: str = field(
++        default_factory=lambda: os.getenv("OPENAI_UPSTREAM", "https://api.openai.com")
++    )
++    enabled: bool = field(default_factory=lambda: os.getenv("LEAN_ENABLED", "1") != "0")
++    skip_tools: Collection[str] = field(default_factory=_skip_tools_from_env)
++
++
++def _shrink(raw: bytes, path: str, config: Config, stats: dict[str, int]) -> bytes:
++    """Return a smaller request body, or the original bytes if anything is unexpected."""
++    rewrite = REWRITERS.get(path)
++    if rewrite is None:
++        return raw
++    try:
++        body: Any = json.loads(raw)
++        if not isinstance(body, dict):
++            return raw
++        savings = rewrite(body, optimise, config.skip_tools)
++        if savings.chars_after >= savings.chars_before:
++            return raw
++        encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
++    except (ValueError, RecursionError):  # includes unencodable surrogates
++        return raw
++    stats["tool_chars_before"] += savings.chars_before
++    stats["tool_chars_after"] += savings.chars_after
++    return encoded
++
++
++def create_app(config: Config | None = None, client: httpx.AsyncClient | None = None) -> FastAPI:
++    config = config or Config()
++    http = client or httpx.AsyncClient(timeout=httpx.Timeout(600, connect=10))
++    stats = {"requests": 0, "tool_chars_before": 0, "tool_chars_after": 0}
++
++    @asynccontextmanager
++    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
++        yield
++        await http.aclose()
++
++    app = FastAPI(title="leanproxy", lifespan=lifespan)
++
++    @app.get("/healthz")
++    async def healthz() -> dict[str, str]:
++        return {"status": "ok"}
++
++    @app.get("/stats")
++    async def read_stats() -> dict[str, int]:
++        saved = stats["tool_chars_before"] - stats["tool_chars_after"]
++        # Rough estimate only. M1 replaces this with the provider's usage numbers.
++        return {**stats, "estimated_tokens_saved": saved // 4}
++
++    @app.api_route("/v1/{rest:path}", methods=["GET", "POST", "DELETE"])
++    async def proxy(rest: str, request: Request) -> Response:
++        path = f"v1/{rest}"
++        anthropic = "anthropic-version" in request.headers or rest.startswith("messages")
++        base = config.anthropic_upstream if anthropic else config.openai_upstream
++
++        body = await request.body()
++        stats["requests"] += 1
++        opted_out = request.headers.get("x-leanproxy", "").lower() == "off"
++        if request.method == "POST" and config.enabled and not opted_out:
++            body = _shrink(body, path, config, stats)
++
++        headers = [(k, v) for k, v in request.headers.items() if k not in DROP_REQUEST]
++        headers.append(("accept-encoding", "identity"))
++        url = f"{base.rstrip('/')}/{path}"
++        if request.url.query:
++            url += f"?{request.url.query}"
++
++        upstream_request = http.build_request(request.method, url, headers=headers, content=body)
++        try:
++            upstream = await http.send(upstream_request, stream=True)
++        except httpx.HTTPError as error:
++            message = f"leanproxy could not reach upstream: {type(error).__name__}"
++            return JSONResponse({"error": {"message": message}}, status_code=502)
++
++        async def relay() -> AsyncIterator[bytes]:
++            try:
++                async for chunk in upstream.aiter_raw():
++                    yield chunk
++            finally:
++                await upstream.aclose()
++
++        response = StreamingResponse(relay(), status_code=upstream.status_code)
++        response.raw_headers = [
++            (k.lower(), v)
++            for k, v in upstream.headers.raw
++            if k.decode("latin-1").lower() not in DROP_RESPONSE
++        ]
++        return response
++
++    return app
+diff --git a/src/leanproxy/py.typed b/src/leanproxy/py.typed
+new file mode 100644
+index 0000000..e69de29
+diff --git a/src/leanproxy/transforms.py b/src/leanproxy/transforms.py
+new file mode 100644
+index 0000000..723ee03
+--- /dev/null
++++ b/src/leanproxy/transforms.py
+@@ -0,0 +1,69 @@
++"""Text transforms for tool results.
++
++Every function here must be pure: the output depends only on the input. That keeps
++earlier turns byte-identical between requests, so provider prompt caches still hit.
++Never add time, randomness, counters or "what did we see last request" state.
++"""
++
++import json
++import re
++
++# A JSON string (kept) or a run of JSON whitespace (dropped).
++_JSON_STRING_OR_SPACE = re.compile(r'("(?:\\.|[^"\\])*")|[ \t\r\n]+')
++_ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
++MIN_REPEATS = 4
++
++
++def minify_json(text: str) -> str:
++    """Drop whitespace from a JSON object or array without re-serialising its values."""
++    stripped = text.strip()
++    if not stripped.startswith(("{", "[")):
++        return text
++    try:
++        json.loads(stripped)
++    except (ValueError, RecursionError):
++        return text
++    return _JSON_STRING_OR_SPACE.sub(lambda m: m.group(1) or "", stripped)
++
++
++def strip_terminal_noise(text: str) -> str:
++    """Remove colour codes and progress-bar frames that a terminal would overwrite."""
++    text = _ANSI.sub("", text)
++    if "\r" not in text:
++        return text
++    lines = []
++    for line in text.split("\n"):
++        ending = "\r" if line.endswith("\r") else ""  # keep CRLF line endings
++        body = line[: len(line) - len(ending)]
++        frames = [frame for frame in body.split("\r") if frame]
++        lines.append((frames[-1] if frames else "") + ending)
++    return "\n".join(lines)
++
++
++def collapse_repeats(text: str) -> str:
++    """Replace a run of identical lines with one copy and a count."""
++    lines = text.split("\n")
++    out: list[str] = []
++    i = 0
++    while i < len(lines):
++        j = i + 1
++        while j < len(lines) and lines[j] == lines[i]:
++            j += 1
++        run = j - i
++        marker = f"[previous line repeated {run - 1} more times]"
++        saved = (run - 1) * (len(lines[i]) + 1) - (len(marker) + 1)
++        if run >= MIN_REPEATS and saved > 0:
++            out += [lines[i], marker]
++        else:
++            out += lines[i:j]
++        i = j
++    return "\n".join(out)
++
++
++def optimise(text: str) -> str:
++    """Run all transforms. Returns the original if nothing got shorter."""
++    minified = minify_json(text)
++    if minified != text:
++        return minified if len(minified) < len(text) else text
++    result = collapse_repeats(strip_terminal_noise(text))
++    return result if len(result) < len(text) else text
+diff --git a/tests/test_cache_safety.py b/tests/test_cache_safety.py
+new file mode 100644
+index 0000000..12e646b
+--- /dev/null
++++ b/tests/test_cache_safety.py
+@@ -0,0 +1,44 @@
++"""The project's core promise: adding a turn never changes how earlier turns are sent."""
++
++import copy
++import json
++
++from leanproxy.adapters import rewrite_anthropic, rewrite_openai
++from leanproxy.transforms import optimise
++
++NOISY = "\n".join(["retrying connection to database"] * 30)
++PRETTY = json.dumps({"rows": [{"id": i} for i in range(20)]}, indent=2)
++
++
++def anthropic_turn(n: int, output: str) -> list[dict]:
++    use = {"type": "tool_use", "id": f"t{n}", "name": "Bash", "input": {}}
++    result = {"type": "tool_result", "tool_use_id": f"t{n}", "content": output}
++    return [{"role": "assistant", "content": [use]}, {"role": "user", "content": [result]}]
++
++
++def openai_turn(n: int, output: str) -> list[dict]:
++    call = {"id": f"c{n}", "type": "function", "function": {"name": "bash", "arguments": "{}"}}
++    return [
++        {"role": "assistant", "tool_calls": [call]},
++        {"role": "tool", "tool_call_id": f"c{n}", "content": output},
++    ]
++
++
++def check_prefix_stable(rewrite, make_turn):
++    history: list[dict] = [{"role": "user", "content": "debug this"}]
++    previous: list[dict] = []
++    for n, output in enumerate([NOISY, PRETTY, NOISY, "short"]):
++        history += make_turn(n, output)
++        body = {"messages": copy.deepcopy(history)}
++        rewrite(body, optimise, ())
++        sent = body["messages"]
++        assert json.dumps(sent[: len(previous)]) == json.dumps(previous)
++        previous = sent
++
++
++def test_anthropic_prefix_is_stable():
++    check_prefix_stable(rewrite_anthropic, anthropic_turn)
++
++
++def test_openai_prefix_is_stable():
++    check_prefix_stable(rewrite_openai, openai_turn)
+diff --git a/tests/test_proxy.py b/tests/test_proxy.py
+new file mode 100644
+index 0000000..2c7fc07
+--- /dev/null
++++ b/tests/test_proxy.py
+@@ -0,0 +1,104 @@
++"""End-to-end through the app, with a fake provider. No API keys or network needed."""
++
++import json
++
++import httpx
++import pytest
++from fastapi.testclient import TestClient
++
++from leanproxy.app import Config, create_app
++
++NOISY = "\n".join(["waiting for server to start"] * 40)
++STREAM = b'data: {"delta":"hi"}\n\ndata: [DONE]\n\n'
++
++
++class Provider:
++    def __init__(self) -> None:
++        self.requests: list[httpx.Request] = []
++
++    def __call__(self, request: httpx.Request) -> httpx.Response:
++        self.requests.append(request)
++
++        async def chunks():
++            yield STREAM[:10]
++            yield STREAM[10:]
++
++        headers = {"content-type": "text/event-stream", "x-request-id": "abc"}
++        return httpx.Response(200, headers=headers, content=chunks())
++
++
+user@example.com
++def provider() -> Provider:
++    return Provider()
++
++
+user@example.com
++def client(provider):
++    config = Config("http://anthropic.test", "http://openai.test", True, frozenset({"Read"}))
++    upstream = httpx.AsyncClient(transport=httpx.MockTransport(provider))
++    with TestClient(create_app(config, upstream)) as test_client:
++        yield test_client
++
++
++def anthropic_body(tool: str) -> dict:
++    return {
++        "model": "m",
++        "messages": [
++            {"role": "assistant", "content": [{"type": "tool_use", "id": "1", "name": tool}]},
++            {
++                "role": "user",
++                "content": [{"type": "tool_result", "tool_use_id": "1", "content": NOISY}],
++            },
++        ],
++    }
++
++
++def sent_result(provider: Provider) -> str:
++    return json.loads(provider.requests[0].content)["messages"][1]["content"][0]["content"]
++
++
++def test_anthropic_is_shrunk_and_stream_is_relayed(client, provider):
++    response = client.post(
++        "/v1/messages?beta=true",
++        json=anthropic_body("Bash"),
++        headers={"x-api-key": "test-key", "anthropic-version": "2023-06-01"},
++    )
++    assert response.content == STREAM
++    assert response.headers["x-request-id"] == "abc"
++    assert str(provider.requests[0].url) == "http://anthropic.test/v1/messages?beta=true"
++    assert provider.requests[0].headers["x-api-key"] == "test-key"
++    assert "repeated 39 more times" in sent_result(provider)
++    assert client.get("/stats").json()["estimated_tokens_saved"] > 0
++
++
++def test_file_reads_are_not_touched(client, provider):
++    client.post("/v1/messages", json=anthropic_body("Read"))
++    assert sent_result(provider) == NOISY
++
++
++def test_opt_out_header(client, provider):
++    client.post("/v1/messages", json=anthropic_body("Bash"), headers={"x-leanproxy": "off"})
++    assert sent_result(provider) == NOISY
++    assert "x-leanproxy" not in provider.requests[0].headers
++
++
++def test_openai_goes_to_openai(client, provider):
++    body = {"messages": [{"role": "tool", "tool_call_id": "1", "content": NOISY}]}
++    client.post("/v1/chat/completions", json=body)
++    assert provider.requests[0].url.host == "openai.test"
++    assert len(provider.requests[0].content) < len(NOISY)
++
++
++def test_unchanged_and_invalid_bodies_pass_through_byte_for_byte(client, provider):
++    for raw in [b'{ "messages" : [] }', b"not json"]:
++        client.post("/v1/chat/completions", content=raw)
++        assert provider.requests[-1].content == raw
++
++
++def test_unreachable_upstream_returns_502():
++    def fail(request: httpx.Request) -> httpx.Response:
++        raise httpx.ConnectError("boom", request=request)
++
++    upstream = httpx.AsyncClient(transport=httpx.MockTransport(fail))
++    with TestClient(create_app(Config(), upstream)) as test_client:
++        assert test_client.get("/v1/models").status_code == 502
+diff --git a/tests/test_transforms.py b/tests/test_transforms.py
+new file mode 100644
+index 0000000..0825ac9
+--- /dev/null
++++ b/tests/test_transforms.py
+@@ -0,0 +1,36 @@
++import json
++
++from leanproxy.transforms import collapse_repeats, minify_json, optimise, strip_terminal_noise
++
++
++def test_minify_keeps_values_exactly():
++    text = '{\n  "big": 12345678901234567890.10,\n  "s": "a  b \\" c",\n  "s": 1\n}'
++    assert minify_json(text) == '{"big":12345678901234567890.10,"s":"a  b \\" c","s":1}'
++
++
++def test_minify_ignores_non_json():
++    assert minify_json("{ not json }") == "{ not json }"
++
++
++def test_terminal_noise():
++    assert strip_terminal_noise("\x1b[32mok\x1b[0m") == "ok"
++    assert strip_terminal_noise("10%\r50%\r100%\ndone") == "100%\ndone"
++    assert strip_terminal_noise("a\r\nb\r\n") == "a\r\nb\r\n"
++
++
++def test_collapse_repeats():
++    text = "\n".join(["start"] + ["connection refused, retrying"] * 50 + ["end"])
++    assert collapse_repeats(text) == (
++        "start\nconnection refused, retrying\n[previous line repeated 49 more times]\nend"
++    )
++
++
++def test_short_runs_are_left_alone():
++    assert collapse_repeats("}\n}\n}\n}") == "}\n}\n}\n}"
++
++
++def test_optimise_never_grows_and_is_stable():
++    for text in ["", "plain", json.dumps({"a": [1, 2]}, indent=2), "x\n" * 100]:
++        once = optimise(text)
++        assert len(once) <= len(text)
++        assert optimise(once) == once

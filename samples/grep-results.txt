@@ -1,0 +1,72 @@
+tests\test_transforms.py:1:import json
+tests\test_transforms.py:3:from leanproxy.transforms import collapse_repeats, minify_json, optimise, strip_terminal_noise
+tests\test_transforms.py:6:def test_minify_keeps_values_exactly():
+tests\test_transforms.py:11:def test_minify_ignores_non_json():
+tests\test_transforms.py:15:def test_terminal_noise():
+tests\test_transforms.py:21:def test_collapse_repeats():
+tests\test_transforms.py:28:def test_short_runs_are_left_alone():
+tests\test_transforms.py:32:def test_optimise_never_grows_and_is_stable():
+tests\test_proxy.py:3:import json
+tests\test_proxy.py:5:import httpx
+tests\test_proxy.py:6:import pytest
+tests\test_proxy.py:7:from fastapi.testclient import TestClient
+tests\test_proxy.py:9:from leanproxy.app import Config, create_app
+tests\test_proxy.py:16:    def __init__(self) -> None:
+tests\test_proxy.py:19:    def __call__(self, request: httpx.Request) -> httpx.Response:
+tests\test_proxy.py:22:        async def chunks():
+tests\test_proxy.py:31:def provider() -> Provider:
+tests\test_proxy.py:36:def client(provider):
+tests\test_proxy.py:43:def anthropic_body(tool: str) -> dict:
+tests\test_proxy.py:56:def sent_result(provider: Provider) -> str:
+tests\test_proxy.py:60:def test_anthropic_is_shrunk_and_stream_is_relayed(client, provider):
+tests\test_proxy.py:74:def test_file_reads_are_not_touched(client, provider):
+tests\test_proxy.py:79:def test_opt_out_header(client, provider):
+tests\test_proxy.py:85:def test_openai_goes_to_openai(client, provider):
+tests\test_proxy.py:92:def test_unchanged_and_invalid_bodies_pass_through_byte_for_byte(client, provider):
+tests\test_proxy.py:98:def test_unreachable_upstream_returns_502():
+tests\test_proxy.py:99:    def fail(request: httpx.Request) -> httpx.Response:
+tests\test_cache_safety.py:3:import copy
+tests\test_cache_safety.py:4:import json
+tests\test_cache_safety.py:6:from leanproxy.adapters import rewrite_anthropic, rewrite_openai
+tests\test_cache_safety.py:7:from leanproxy.transforms import optimise
+tests\test_cache_safety.py:13:def anthropic_turn(n: int, output: str) -> list[dict]:
+tests\test_cache_safety.py:19:def openai_turn(n: int, output: str) -> list[dict]:
+tests\test_cache_safety.py:27:def check_prefix_stable(rewrite, make_turn):
+tests\test_cache_safety.py:39:def test_anthropic_prefix_is_stable():
+tests\test_cache_safety.py:43:def test_openai_prefix_is_stable():
+src\leanproxy\adapters.py:7:from collections.abc import Callable, Collection
+src\leanproxy\adapters.py:8:from dataclasses import dataclass
+src\leanproxy\adapters.py:9:from typing import Any
+src\leanproxy\adapters.py:20:def _rewrite_content(content: Any, transform: Transform, savings: Savings) -> Any:
+src\leanproxy\adapters.py:39:def _dicts(value: Any) -> list[dict[str, Any]]:
+src\leanproxy\adapters.py:43:def rewrite_anthropic(
+src\leanproxy\adapters.py:60:def rewrite_openai(
+src\leanproxy\app.py:3:import json
+src\leanproxy\app.py:4:import os
+src\leanproxy\app.py:5:from collections.abc import AsyncIterator, Collection
+src\leanproxy\app.py:6:from contextlib import asynccontextmanager
+src\leanproxy\app.py:7:from dataclasses import dataclass, field
+src\leanproxy\app.py:8:from typing import Any
+src\leanproxy\app.py:10:import httpx
+src\leanproxy\app.py:11:from fastapi import FastAPI, Request, Response
+src\leanproxy\app.py:12:from fastapi.responses import JSONResponse, StreamingResponse
+src\leanproxy\app.py:14:from leanproxy.adapters import rewrite_anthropic, rewrite_openai
+src\leanproxy\app.py:15:from leanproxy.transforms import optimise
+src\leanproxy\app.py:22:def _skip_tools_from_env() -> frozenset[str]:
+src\leanproxy\app.py:39:def _shrink(raw: bytes, path: str, config: Config, stats: dict[str, int]) -> bytes:
+src\leanproxy\app.py:59:def create_app(config: Config | None = None, client: httpx.AsyncClient | None = None) -> FastAPI:
+src\leanproxy\app.py:65:    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+src\leanproxy\app.py:72:    async def healthz() -> dict[str, str]:
+src\leanproxy\app.py:76:    async def read_stats() -> dict[str, int]:
+src\leanproxy\app.py:82:    async def proxy(rest: str, request: Request) -> Response:
+src\leanproxy\app.py:106:        async def relay() -> AsyncIterator[bytes]:
+src\leanproxy\transforms.py:8:import json
+src\leanproxy\transforms.py:9:import re
+src\leanproxy\transforms.py:17:def minify_json(text: str) -> str:
+src\leanproxy\transforms.py:29:def strip_terminal_noise(text: str) -> str:
+src\leanproxy\transforms.py:43:def collapse_repeats(text: str) -> str:
+src\leanproxy\transforms.py:63:def optimise(text: str) -> str:
+src\leanproxy\__main__.py:1:import os
+src\leanproxy\__main__.py:3:import uvicorn
+src\leanproxy\__main__.py:5:from leanproxy.app import create_app
+src\leanproxy\__main__.py:8:def main() -> None:
