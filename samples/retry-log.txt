@@ -1,0 +1,40 @@
+*   Trying 127.0.0.1:9...
+* connect to 127.0.0.1 port 9 from 0.0.0.0 port 55163 failed: Connection refused
+* Failed to connect to 127.0.0.1:9 after 0 ms: Could not connect to server
+* closing connection #0
+curl: (7) Failed to connect to 127.0.0.1:9 after 0 ms: Could not connect to server
+Warning: Problem : connection refused. Retrying in 1 second. 5 retries left.
+* Hostname 127.0.0.1 was found in DNS cache
+*   Trying 127.0.0.1:9...
+* connect to 127.0.0.1 port 9 from 0.0.0.0 port 54460 failed: Connection refused
+* Failed to connect to 127.0.0.1:9 after 0 ms: Could not connect to server
+* closing connection #1
+curl: (7) Failed to connect to 127.0.0.1:9 after 0 ms: Could not connect to server
+Warning: Problem : connection refused. Retrying in 1 second. 4 retries left.
+* Hostname 127.0.0.1 was found in DNS cache
+*   Trying 127.0.0.1:9...
+* connect to 127.0.0.1 port 9 from 0.0.0.0 port 54150 failed: Connection refused
+* Failed to connect to 127.0.0.1:9 after 0 ms: Could not connect to server
+* closing connection #2
+curl: (7) Failed to connect to 127.0.0.1:9 after 0 ms: Could not connect to server
+Warning: Problem : connection refused. Retrying in 1 second. 3 retries left.
+* Hostname 127.0.0.1 was found in DNS cache
+*   Trying 127.0.0.1:9...
+* connect to 127.0.0.1 port 9 from 0.0.0.0 port 64702 failed: Connection refused
+* Failed to connect to 127.0.0.1:9 after 0 ms: Could not connect to server
+* closing connection #3
+curl: (7) Failed to connect to 127.0.0.1:9 after 0 ms: Could not connect to server
+Warning: Problem : connection refused. Retrying in 1 second. 2 retries left.
+* Hostname 127.0.0.1 was found in DNS cache
+*   Trying 127.0.0.1:9...
+* connect to 127.0.0.1 port 9 from 0.0.0.0 port 63947 failed: Connection refused
+* Failed to connect to 127.0.0.1:9 after 0 ms: Could not connect to server
+* closing connection #4
+curl: (7) Failed to connect to 127.0.0.1:9 after 0 ms: Could not connect to server
+Warning: Problem : connection refused. Retrying in 1 second. 1 retry left.
+* Hostname 127.0.0.1 was found in DNS cache
+*   Trying 127.0.0.1:9...
+* connect to 127.0.0.1 port 9 from 0.0.0.0 port 49305 failed: Connection refused
+* Failed to connect to 127.0.0.1:9 after 0 ms: Could not connect to server
+* closing connection #5
+curl: (7) Failed to connect to 127.0.0.1:9 after 0 ms: Could not connect to server
