@@ -1,0 +1,59 @@
+[[epic]]
+id = 1
+slug = "epic-foundation"
+title = "Foundation"
+description = "CI is green, a real request passes through the proxy, uvx leanproxy starts, and the Claude Desktop test has an answer."
+covers = ["CAP-5"]
+
+[[epic]]
+id = 2
+slug = "epic-measure"
+title = "Measure"
+description = "/stats matches the provider's token numbers on 5 requests, duplicate pointer and path grouping work, and the Responses API and a first command line exist."
+covers = ["CAP-1", "CAP-2"]
+okrs = ["OKR-1", "OKR-2"]
+after = [{ epic = 1, needs = "the proxy, CI and a real request passing through" }]
+
+[[epic]]
+id = 3
+slug = "epic-proof"
+title = "Proof"
+description = "One command runs a benchmark task on every setup, including Headroom and TokenLean, and reports cost, passes and delay."
+covers = ["CAP-4"]
+okrs = ["OKR-2", "OKR-3", "OKR-4"]
+after = [{ epic = 2, needs = "real token counts" }]
+
+[[epic]]
+id = 4
+slug = "epic-smart-cuts"
+title = "Smart cuts"
+description = "The cache marker and the lossy methods 7 to 9 work, and hidden text can be recovered with the show command."
+covers = ["CAP-1", "CAP-7"]
+okrs = ["OKR-1", "OKR-3"]
+after = [{ epic = 3, needs = "the benchmark to check that lossy cuts break nothing" }]
+
+[[epic]]
+id = 5
+slug = "epic-routing"
+title = "Routing"
+description = "With routing on, a user-chosen cheaper model handles simple steps and switches only when it pays; routing is off by default."
+covers = ["CAP-3"]
+okrs = ["OKR-1", "OKR-3"]
+after = [{ epic = 2, needs = "real token counts" }, { epic = 3, needs = "benchmark data to define a simple step" }]
+
+[[epic]]
+id = 6
+slug = "epic-wrapper-savings-view"
+title = "Wrapper and savings view"
+description = "leanproxy wrap starts an agent with the proxy, and savings show under the command line and on a local dashboard."
+covers = ["CAP-5", "CAP-6"]
+after = [{ epic = 2, needs = "real /stats numbers" }]
+
+[[epic]]
+id = 7
+slug = "epic-release"
+title = "Release"
+description = "Version 1.0 is published with measured numbers, published tasks and a where-we-lose section."
+covers = ["CAP-8"]
+okrs = ["OKR-2"]
+after = [{ epic = 3, needs = "the benchmark runner and tasks" }, { epic = 4, needs = "final cut methods" }, { epic = 5, needs = "final routing behaviour" }, { epic = 6, needs = "wrapper and savings view" }]
