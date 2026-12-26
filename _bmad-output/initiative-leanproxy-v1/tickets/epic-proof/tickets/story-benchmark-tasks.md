@@ -58,6 +58,6 @@ Verify: A person does 5 tasks by hand, at least one of each kind, and agrees wit
 
 - Decision: 2026-12-26, owner is Dev B (Lilakhiz).
 - High risk because a wrong check makes every later result wrong. Extra check: Dev A tries 2 of the 5 by hand without seeing the solutions.
-- Open question: which repository do the tasks use? Dev B picks it at the start of this story. It should be public, small and fast to test.
+- Decision: 2026-12-26, Dev B picked TinyDB (https://github.com/msiemens/tinydb, MIT licence), at commit 378f4af. It is public, small and fast to test.
 - The agent must never see the saved solutions.
 - The script that runs an agent on these tasks, and the cost and time numbers, come in Week 4.
