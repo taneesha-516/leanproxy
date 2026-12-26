@@ -53,8 +53,7 @@ Verify: Start the proxy with `LEAN_DISABLE_METHODS=paths`; search results keep t
 
 ## Notes
 
-- Assumption: owner is Dev B (Lilakhiz), until Dev A agrees.
-- Open question: the guide gives this story to Dev A. It is with Dev B to even out the work. Does Dev A agree? Dev A answers in the pull request that adds these stories.
+- Decision: 2026-12-26, owner is Dev B (Lilakhiz). The guide gives this story to Dev A; it moved to even out the work, and Dev A agreed.
 - Assumption: the setting name and the method names `json`, `noise`, `repeats`, `duplicate`, `paths` come from Dev A's draft design (https://github.com/taneesha-516/leanproxy/pull/6, not approved yet).
 - Assumption: a wrong name stops the start. A typo that is quietly ignored would spoil a benchmark run.
 - Reading the setting touches a gateway file, which Dev A owns, so Dev A reviews that part.

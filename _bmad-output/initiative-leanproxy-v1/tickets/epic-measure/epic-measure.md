@@ -94,7 +94,7 @@ The two developers can rely on this: /stats matches the provider's token numbers
 
 - Decision: 2026-12-26, Dev B asked for the Week 3 stories of both developers to be written together, split by owner. Six small stories instead of two or three big ones, so each has one owner and one branch, as the guide asks.
 - Decision: 2026-12-26, build order. Dev A: 2.1, then 2.4 and 2.5. Dev B: 2.2 (built), 2.3, 2.6, then 3.1. The two lanes can run at the same time.
-- Open question: does Dev A agree to the split, and to 2.6 moving to Dev B? Dev A answers in the pull request that adds these stories.
+- Decision: 2026-12-26, Dev A agreed to the split and to 2.6 moving to Dev B (told to Dev B directly; their approval on the pull request is still to come).
 - The guide and Dev A's draft design (https://github.com/taneesha-516/leanproxy/pull/6) call the Responses API and command line "story 2.3". Here they are 2.4 and 2.5.
 - Parked: OKR-2 (cost against Headroom and TokenLean) is measured in E03. The stories here only make that comparison possible.
 - BMad's board lists these stories as waiting on E01, because E01 is not marked done. The proxy and CI they build on are already on `main`.
