@@ -16,6 +16,11 @@ from typing import Any
 # A JSON string (kept) or a run of JSON whitespace (dropped).
 _JSON_STRING_OR_SPACE = re.compile(r'("(?:\\.|[^"\\])*")|[ \t\r\n]+')
 _ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+# A search hit: `src/app.py:12:text` or `C:\app.py:12:text`. Paths with spaces are left alone.
+_HIT = re.compile(r"((?:[A-Za-z]:(?=[/\\]))?[^\s:]+):\d+:.*", re.DOTALL)
+# The last part of a path must look like a file name, so `2026/12/26T10:42:07` is not a hit.
+_FILE_NAME = re.compile(r"[A-Za-z_.]|[^.]+\.[A-Za-z]")
+_NUMBERED = re.compile(r"\d+:")
 MIN_REPEATS = 4
 MIN_DUPLICATE = 500  # characters; below this a pointer saves too little to be worth it
 
@@ -66,12 +71,45 @@ def collapse_repeats(text: str) -> str:
     return "\n".join(out)
 
 
+def group_paths(text: str) -> str:
+    """Write a path once above neighbouring search hits in the same file.
+
+    Lossless: `path:` followed by `12:text` lines means `path:12:text` for each of them.
+    """
+    lines = text.split("\n")
+    paths = [_path(line) for line in lines]
+    # A line that already looks like `12:text` would seem to belong to the path above it.
+    if any(_NUMBERED.match(line) for line in lines):
+        return text
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        path = paths[i]
+        j = i + 1
+        while path and j < len(lines) and paths[j] == path:
+            j += 1
+        if j - i > 1:
+            out += [f"{path}:", *(line[len(path) + 1 :] for line in lines[i:j])]
+        else:
+            out.append(lines[i])
+        i = j
+    return "\n".join(out)
+
+
+def _path(line: str) -> str:
+    """The file a search hit is in, or "" when the line is not a search hit."""
+    hit = _HIT.fullmatch(line)
+    path = hit.group(1) if hit else ""
+    has_separator = any(c in path for c in "/\\.")
+    return path if has_separator and _FILE_NAME.match(re.split(r"[/\\]", path)[-1]) else ""
+
+
 def optimise(text: str) -> str:
     """Run all transforms. Returns the original if nothing got shorter."""
     minified = minify_json(text)
     if minified != text:
         return minified if len(minified) < len(text) else text
-    result = collapse_repeats(strip_terminal_noise(text))
+    result = group_paths(collapse_repeats(strip_terminal_noise(text)))
     return result if len(result) < len(text) else text
 
 

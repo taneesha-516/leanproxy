@@ -51,6 +51,8 @@ ruff check . && ruff format --check . && mypy && pytest && python benchmarks/run
   that description would fit two different results, the full text is sent. The pointer is off for requests that let the provider delete old results
   (`context_management` with anything but `clear_thinking`). Switching that setting during a
   conversation changes how earlier repeats are sent, which costs one cache miss.
+- Neighbouring search hits in the same file (`path:12:text`) are sent as one `path:` line followed
+  by `12:text` lines. Hits whose path contains a space are left as they are.
 - If an agent removes or summarises old turns but keeps later ones, a pointer in a kept turn
   turns back into the full text. That changes a kept turn, which newer Claude models may reject.
 - Savings on `/stats` are a characters/4 estimate, not billed tokens.

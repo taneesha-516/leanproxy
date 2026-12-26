@@ -15,6 +15,9 @@ SAMPLES = {
     ),
     "retry_log": "\n".join(["starting"] + ["ECONNREFUSED, retrying in 1s"] * 80 + ["up"]),
     "progress_bar": "".join(f"\rdownloading {i}%" for i in range(101)) + "\ndone\n",
+    "search_results": "\n".join(
+        f"src/shop/orders_{i // 10}.py:{i * 7}:    total = price * {i}" for i in range(60)
+    ),
     "ordinary_code": "def add(a, b):\n    return a + b\n" * 3,
 }
 FLOOR = 0.30

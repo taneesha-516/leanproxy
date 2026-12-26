@@ -11,8 +11,10 @@ from leanproxy.transforms import new_optimiser
 NOISY = "\n".join(["retrying connection to database"] * 30)
 PRETTY = json.dumps({"rows": [{"id": i} for i in range(20)]}, indent=2)
 LOG = "\n".join(f"step {i} compiled module_{i}" for i in range(60))
+HITS = "\n".join(f"src/app.py:{i}:value_{i} = {i}" for i in range(20))
 LOG_TWIN = LOG.replace("module_30", "module_XX")  # same first and last line, other content
 OUTPUTS = [NOISY, PRETTY, NOISY, "short", LOG, LOG, "short", LOG_TWIN, LOG, LOG_TWIN, LOG, PRETTY]
+OUTPUTS += [HITS, f"{HITS}\nsrc/b.py:1:x", HITS]
 
 
 def anthropic_turn(n: int, output: str) -> list[dict]:
