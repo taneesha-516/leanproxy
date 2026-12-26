@@ -3,15 +3,21 @@
 Every function here must be pure: the output depends only on the input. That keeps
 earlier turns byte-identical between requests, so provider prompt caches still hit.
 Never add time, randomness, counters or "what did we see last request" state.
+
+`new_optimiser` is the one exception: it remembers earlier results of the same request, so
+it can point back to them. Make a new one for every request.
 """
 
 import json
 import re
+from collections.abc import Callable
+from typing import Any
 
 # A JSON string (kept) or a run of JSON whitespace (dropped).
 _JSON_STRING_OR_SPACE = re.compile(r'("(?:\\.|[^"\\])*")|[ \t\r\n]+')
 _ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 MIN_REPEATS = 4
+MIN_DUPLICATE = 500  # characters; below this a pointer saves too little to be worth it
 
 
 def minify_json(text: str) -> str:
@@ -67,3 +73,48 @@ def optimise(text: str) -> str:
         return minified if len(minified) < len(text) else text
     result = collapse_repeats(strip_terminal_noise(text))
     return result if len(result) < len(text) else text
+
+
+def _pointer(text: str) -> str:
+    """Name a result by its first and last line, so the model can find it further up."""
+    lines = text.strip().split("\n")
+    start, end = lines[0][:60].strip(), lines[-1][-60:].strip()
+    return f"[same output as the earlier tool result starting '{start}' and ending '{end}']"
+
+
+def _provider_may_drop_results(body: dict[str, Any]) -> bool:
+    """True if the provider may delete old results itself, leaving a pointer to nothing."""
+    management = body.get("context_management")
+    if not management:
+        return False
+    edits = management.get("edits") if isinstance(management, dict) else None
+    if not isinstance(edits, list):
+        return True
+    return not all(
+        isinstance(edit, dict) and str(edit.get("type")).startswith("clear_thinking")
+        for edit in edits
+    )
+
+
+def new_optimiser(body: dict[str, Any]) -> Callable[[str], str]:
+    """Return `optimise` plus the duplicate pointer, for the tool results of one request.
+
+    Call the result on each tool result in order. Each output depends only on that result
+    and the ones before it, so adding a turn never changes how earlier turns are sent.
+    """
+    if _provider_may_drop_results(body):
+        return optimise
+    seen: dict[str, str | None] = {}  # pointer -> the text it names, None if it fits several
+
+    def transform(text: str) -> str:
+        result = optimise(text)
+        pointer = _pointer(result)
+        if pointer not in seen:
+            seen[pointer] = result
+        elif seen[pointer] != result:
+            seen[pointer] = None
+        elif len(result) >= MIN_DUPLICATE:
+            return pointer
+        return result
+
+    return transform

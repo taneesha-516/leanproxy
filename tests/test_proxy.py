@@ -102,3 +102,12 @@ def test_unreachable_upstream_returns_502():
     upstream = httpx.AsyncClient(transport=httpx.MockTransport(fail))
     with TestClient(create_app(Config(), upstream)) as test_client:
         assert test_client.get("/v1/models").status_code == 502
+
+
+def test_repeated_result_is_sent_once(client, provider):
+    log = "\n".join(f"line {i}" for i in range(200))
+    body = {"messages": [{"role": "tool", "tool_call_id": str(i), "content": log} for i in "12"]}
+    client.post("/v1/chat/completions", json=body)
+    first, second = json.loads(provider.requests[0].content)["messages"]
+    assert first["content"] == log
+    assert second["content"].startswith("[same output as the earlier tool result")

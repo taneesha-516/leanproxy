@@ -45,5 +45,10 @@ ruff check . && ruff format --check . && mypy && pytest && python benchmarks/run
 - An agent that reads a file through a shell command (`cat config.json`) gets the shrunk text,
   so a later exact-match edit of that file can fail. Add the shell tool to `LEAN_SKIP_TOOLS`
   if you see this.
+- A tool result that repeats an earlier one in the same request is replaced by a one-line
+  pointer to it. This is off for requests that let the provider delete old results
+  (`context_management` with anything but `clear_thinking`).
+- If an agent removes or summarises old turns but keeps later ones, a pointer in a kept turn
+  turns back into the full text. That changes a kept turn, which newer Claude models may reject.
 - Savings on `/stats` are a characters/4 estimate, not billed tokens.
 - There is no access control. Do not expose the port to a network.
