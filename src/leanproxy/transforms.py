@@ -10,7 +10,8 @@ it can point back to them. Make a new one for every request.
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
+from functools import partial
 from typing import Any
 
 # A JSON string (kept) or a run of JSON whitespace (dropped).
@@ -21,6 +22,7 @@ _HIT = re.compile(r"((?:[A-Za-z]:(?=[/\\]))?[^\s:]+):\d+:.*", re.DOTALL)
 # The last part of a path must look like a file name, so `2026/12/26T10:42:07` is not a hit.
 _FILE_NAME = re.compile(r"[A-Za-z_.]|[^.]+\.[A-Za-z]")
 _NUMBERED = re.compile(r"\d+:")
+METHODS = ("json", "noise", "repeats", "duplicate", "paths")  # names for LEAN_DISABLE_METHODS
 MIN_REPEATS = 4
 MIN_DUPLICATE = 500  # characters; below this a pointer saves too little to be worth it
 
@@ -104,12 +106,19 @@ def _path(line: str) -> str:
     return path if has_separator and _FILE_NAME.match(re.split(r"[/\\]", path)[-1]) else ""
 
 
-def optimise(text: str) -> str:
-    """Run all transforms. Returns the original if nothing got shorter."""
-    minified = minify_json(text)
+def optimise(text: str, disabled: Collection[str] = ()) -> str:
+    """Run all transforms not in `disabled`. Returns the original if nothing got shorter."""
+    minified = text if "json" in disabled else minify_json(text)
     if minified != text:
         return minified if len(minified) < len(text) else text
-    result = group_paths(collapse_repeats(strip_terminal_noise(text)))
+    result = text
+    for name, method in (
+        ("noise", strip_terminal_noise),
+        ("repeats", collapse_repeats),
+        ("paths", group_paths),
+    ):
+        if name not in disabled:
+            result = method(result)
     return result if len(result) < len(text) else text
 
 
@@ -127,18 +136,19 @@ def _provider_may_drop_results(body: dict[str, Any]) -> bool:
     )
 
 
-def new_optimiser(body: dict[str, Any]) -> Callable[[str], str]:
+def new_optimiser(body: dict[str, Any], disabled: Collection[str] = ()) -> Callable[[str], str]:
     """Return `optimise` plus the duplicate pointer, for the tool results of one request.
 
     Call the result on each tool result in order. Each output depends only on that result
     and the ones before it, so adding a turn never changes how earlier turns are sent.
     """
-    if _provider_may_drop_results(body):
-        return optimise
+    shrink = partial(optimise, disabled=disabled)
+    if "duplicate" in disabled or _provider_may_drop_results(body):
+        return shrink
     seen: dict[str, str] = {}  # every earlier result -> the same text without outer whitespace
 
     def transform(text: str) -> str:
-        result = optimise(text)
+        result = shrink(text)
         stripped = result.strip()
         # The pointer names a text by its first and last line, so the model can find it.
         lines = stripped.split("\n")

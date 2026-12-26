@@ -26,6 +26,7 @@ export OPENAI_BASE_URL=http://127.0.0.1:8787/v1
 | `OPENAI_UPSTREAM` | `https://api.openai.com` | Where other requests go (no `/v1`) |
 | `LEAN_ENABLED` | `1` | `0` forwards everything unchanged |
 | `LEAN_SKIP_TOOLS` | `Read,read_file,view` | Tools whose results must stay exact |
+| `LEAN_DISABLE_METHODS` | empty | Shrinking methods to switch off, e.g. `json,paths`. Names: `json`, `noise`, `repeats`, `duplicate`, `paths` |
 | `LEAN_HOST`, `LEAN_PORT` | `127.0.0.1`, `8787` | Listen address |
 
 ## Develop
