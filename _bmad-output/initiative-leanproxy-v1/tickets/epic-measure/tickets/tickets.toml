@@ -1,0 +1,98 @@
+# Table order is build order. `id` is permanent. `owner` is a note for people and their agents;
+# tickets.py ignores it. Progress lives in each story's plan file.
+
+[[entry]]
+id = 1
+type = "story"
+slug = "real-token-counts"
+title = "/stats shows real token counts"
+owner = "Dev A (taneesha-516)"
+description = "`/stats` shows the input, cached and output tokens the provider really charged for, instead of a guess. A person with their own API key sends the 5 real requests."
+verify = "After 5 real requests, the totals on `/stats` equal the provider's own numbers for those requests."
+covers = ["E02-REQ-01", "E02-REQ-02", "E02-REQ-03", "E02-REQ-04", "E02-REQ-05", "E02-REQ-06"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-3", "INV-4"]
+after = []
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+slug = "duplicate-pointer"
+title = "Repeated tool results become a pointer"
+owner = "Dev B (Lilakhiz)"
+description = "When the agent gets the same long tool result twice, the second copy is sent as one short line that points to the first."
+verify = "Send a request with the same 1,000-character result twice; the second goes out as a one-line pointer and the first is unchanged."
+covers = ["E02-REQ-07", "E02-REQ-08", "E02-REQ-09"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-4"]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+slug = "path-grouping"
+title = "Search results name each file once"
+owner = "Dev B (Lilakhiz)"
+description = "Search results repeat the file path on every line. The proxy writes each path once and lists its lines underneath, with nothing lost."
+verify = "Run the grep sample through the shrinker: it gets shorter, and rebuilding the original lines from it gives back the same text."
+covers = ["E02-REQ-10", "E02-REQ-11", "E02-REQ-12", "E02-REQ-13"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-4"]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+slug = "responses-api"
+title = "The Responses API is shrunk and counted"
+owner = "Dev A (taneesha-516)"
+description = "Agents that use OpenAI's newer `/v1/responses` format get the same savings and the same token counts as the other two formats."
+verify = "Send the same tool results in all three formats; each comes out equally short, and `/stats` counts all three."
+covers = ["E02-REQ-14", "E02-REQ-15", "E02-REQ-16"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-4"]
+after = [1, 2]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+slug = "command-line"
+title = "Start the proxy and see savings from the terminal"
+owner = "Dev A (taneesha-516)"
+description = "A user starts the proxy with `leanproxy`, picks a port with `--port`, and sees the totals with `leanproxy stats`."
+verify = "Start `leanproxy --port 9000`, then run `leanproxy stats --port 9000` in a second terminal and see the totals."
+covers = ["E02-REQ-17", "E02-REQ-18", "E02-REQ-19", "E02-REQ-20", "E02-REQ-21"]
+okrs = ["OKR-1"]
+invariants = ["INV-3"]
+after = [1]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+slug = "method-switches"
+title = "Each shrinking method can be switched off"
+owner = "Dev B (Lilakhiz)"
+description = "A user can switch off any one shrinking method, so the benchmark can later show what each method really saves."
+verify = "Start the proxy with `LEAN_DISABLE_METHODS=paths`; search results keep their paths while JSON is still shrunk."
+covers = ["E02-REQ-22", "E02-REQ-23", "E02-REQ-24", "E02-REQ-25"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1", "INV-4"]
+after = [3]
+hitl = false
+risk = "low"
+refine = true
