@@ -44,16 +44,16 @@ def check_prefix_stable(rewrite, make_turn, **extra):
 
 def test_anthropic_prefix_is_stable():
     sent = check_prefix_stable(rewrite_anthropic, anthropic_turn)
-    assert "[same output as" in json.dumps(sent)  # the pointer really was in play
+    assert "[same text as" in json.dumps(sent)  # the pointer really was in play
 
 
 def test_openai_prefix_is_stable():
     sent = check_prefix_stable(rewrite_openai, openai_turn)
-    assert "[same output as" in json.dumps(sent)
+    assert "[same text as" in json.dumps(sent)
 
 
 @pytest.mark.parametrize("edit", ["clear_tool_uses_20250919", "compact_20260112"])
 def test_prefix_is_stable_when_the_provider_drops_results(edit):
     management = {"edits": [{"type": edit}]}
     sent = check_prefix_stable(rewrite_anthropic, anthropic_turn, context_management=management)
-    assert "[same output as" not in json.dumps(sent)
+    assert "[same text as" not in json.dumps(sent)

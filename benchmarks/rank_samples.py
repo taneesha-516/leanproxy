@@ -17,7 +17,7 @@ def main() -> None:
     print(f"{'sample':15} {'~tokens':>8} {'share':>6} {'after':>8} {'saved':>6}")
     for name, text in sorted(texts.items(), key=lambda item: -len(item[1])):
         after = len(optimise(text))
-        share, saved = len(text) / total, 1 - after / len(text)
+        share, saved = len(text) / total, 1 - after / max(len(text), 1)
         print(f"{name:15} {len(text) // 4:8} {share:6.1%} {after // 4:8} {saved:6.1%}")
 
 

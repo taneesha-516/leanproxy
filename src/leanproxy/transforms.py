@@ -75,13 +75,6 @@ def optimise(text: str) -> str:
     return result if len(result) < len(text) else text
 
 
-def _pointer(text: str) -> str:
-    """Name a result by its first and last line, so the model can find it further up."""
-    lines = text.strip().split("\n")
-    start, end = lines[0][:60].strip(), lines[-1][-60:].strip()
-    return f"[same output as the earlier tool result starting '{start}' and ending '{end}']"
-
-
 def _provider_may_drop_results(body: dict[str, Any]) -> bool:
     """True if the provider may delete old results itself, leaving a pointer to nothing."""
     management = body.get("context_management")
@@ -104,17 +97,22 @@ def new_optimiser(body: dict[str, Any]) -> Callable[[str], str]:
     """
     if _provider_may_drop_results(body):
         return optimise
-    seen: dict[str, str | None] = {}  # pointer -> the text it names, None if it fits several
+    seen: dict[str, str] = {}  # every earlier result -> the same text without outer whitespace
 
     def transform(text: str) -> str:
         result = optimise(text)
-        pointer = _pointer(result)
-        if pointer not in seen:
-            seen[pointer] = result
-        elif seen[pointer] != result:
-            seen[pointer] = None
-        elif len(result) >= MIN_DUPLICATE:
-            return pointer
+        stripped = result.strip()
+        # The pointer names a text by its first and last line, so the model can find it.
+        lines = stripped.split("\n")
+        start, end = lines[0][:60].strip(), lines[-1][-60:].strip()
+        fits = [
+            earlier
+            for earlier, trimmed in seen.items()
+            if trimmed.startswith(start) and trimmed.endswith(end)
+        ]
+        seen[result] = stripped
+        if len(result) >= MIN_DUPLICATE and fits == [result]:  # it fits this text and no other
+            return f"[same text as the earlier tool output starting '{start}' and ending '{end}']"
         return result
 
     return transform

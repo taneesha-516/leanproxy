@@ -104,10 +104,41 @@ def test_unreachable_upstream_returns_502():
         assert test_client.get("/v1/models").status_code == 502
 
 
+LOG = "\n".join(f"line {i}" for i in range(200))
+
+
 def test_repeated_result_is_sent_once(client, provider):
-    log = "\n".join(f"line {i}" for i in range(200))
-    body = {"messages": [{"role": "tool", "tool_call_id": str(i), "content": log} for i in "12"]}
+    body = {"messages": [{"role": "tool", "tool_call_id": str(i), "content": LOG} for i in "12"]}
     client.post("/v1/chat/completions", json=body)
+    client.post("/v1/chat/completions", json=body)
+    assert provider.requests[0].content == provider.requests[1].content  # no memory between them
     first, second = json.loads(provider.requests[0].content)["messages"]
-    assert first["content"] == log
-    assert second["content"].startswith("[same output as the earlier tool result")
+    assert first["content"] == LOG
+    assert second["content"].startswith("[same text as the earlier tool output")
+
+
+def repeated_body(tools: list[tuple[str, str]], **extra) -> dict:
+    uses = [{"type": "tool_use", "id": str(i), "name": t} for i, (t, _) in enumerate(tools)]
+    results = [
+        {"type": "tool_result", "tool_use_id": str(i), "content": text}
+        for i, (_, text) in enumerate(tools)
+    ]
+    messages = [{"role": "assistant", "content": uses}, {"role": "user", "content": results}]
+    return {"messages": messages, **extra}
+
+
+def test_no_pointer_when_the_provider_may_drop_old_results(client, provider):
+    management = {"edits": [{"type": "clear_tool_uses_20250919"}]}
+    tools = [("Bash", LOG), ("Bash", LOG)]
+    client.post("/v1/messages", json=repeated_body(tools))
+    client.post("/v1/messages", json=repeated_body(tools, context_management=management))
+    assert b"[same text as" in provider.requests[0].content
+    assert b"[same text as" not in provider.requests[1].content
+
+
+def test_no_pointer_when_it_would_also_fit_a_file_read(client, provider):
+    edited = LOG.replace("line 100", "line changed")
+    body = repeated_body([("Bash", LOG), ("Read", edited), ("Bash", LOG)])
+    client.post("/v1/messages", json=body)
+    sent = json.loads(provider.requests[0].content)["messages"][1]["content"]
+    assert [block["content"] for block in sent] == [LOG, edited, LOG]
