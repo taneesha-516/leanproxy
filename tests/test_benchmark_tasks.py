@@ -73,6 +73,18 @@ def test_a_fix_that_breaks_something_else_fails(tmp_path):
     assert not check(task, tmp_path)[0]
 
 
+def test_a_fix_that_still_loses_a_document_fails(tmp_path):
+    task = TASKS["bug-lost-document"]
+    prepare(task, tmp_path)
+    solve(task, tmp_path)
+    table = tmp_path / "tinydb/table.py"
+    good = "self._next_id = None\n                    continue"
+    text = table.read_text(encoding="utf-8")
+    assert good in text
+    table.write_text(text.replace(good, good.replace("None", "doc_id + 1")), encoding="utf-8")
+    assert not check(task, tmp_path)[0]
+
+
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16"])
 def test_command_line(tmp_path, capsys, encoding):
     folder = str(tmp_path / "work")

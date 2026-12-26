@@ -132,6 +132,8 @@ def test_missing_field_is_not_none():
     db = memory()
     assert db.insert_multiple([Document({"n": 6}, 6), {"n": 7}, {"n": 8}]) == [6, 7, 8]
     assert [d["n"] for d in db] == list(range(1, 9))
+    ids = db.insert_multiple([Document({}, 11), Document({}, 9), {}, {}])
+    assert len(set(ids)) == 4 and len(db) == 12
 """,
     ),
     bug(
