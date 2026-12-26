@@ -1,6 +1,14 @@
 import json
 
-from leanproxy.transforms import collapse_repeats, minify_json, optimise, strip_terminal_noise
+from leanproxy.transforms import (
+    collapse_repeats,
+    minify_json,
+    new_optimiser,
+    optimise,
+    strip_terminal_noise,
+)
+
+LOG = "\n".join(f"step {i} compiled module_{i}" for i in range(60))
 
 
 def test_minify_keeps_values_exactly():
@@ -34,3 +42,55 @@ def test_optimise_never_grows_and_is_stable():
         once = optimise(text)
         assert len(once) <= len(text)
         assert optimise(once) == once
+
+
+def test_duplicate_becomes_a_pointer():
+    transform = new_optimiser({})
+    pointer = (
+        "[same text as the earlier tool output starting 'step 0 compiled module_0'"
+        " and ending 'step 59 compiled module_59']"
+    )
+    assert [transform(LOG) for _ in range(3)] == [LOG, pointer, pointer]
+
+
+def test_each_request_starts_with_no_memory():
+    assert new_optimiser({})(LOG) == LOG
+    assert new_optimiser({})(LOG) == LOG
+
+
+def test_no_pointer_for_short_text():
+    transform = new_optimiser({})
+    assert [transform("ok"), transform("ok"), transform(""), transform("")] == ["ok", "ok", "", ""]
+
+
+def test_no_pointer_when_it_would_fit_two_results():
+    other = LOG.replace("module_30", "module_XX")
+    transform = new_optimiser({})
+    assert [transform(t) for t in (LOG, other, LOG, other)] == [LOG, other, LOG, other]
+
+
+def test_no_pointer_when_another_result_only_begins_and_ends_alike():
+    longer = f"{LOG.replace('module_0', 'module_01', 1)}\nredo {LOG.splitlines()[-1]}"
+    transform = new_optimiser({})
+    assert [transform(t) for t in (longer, LOG, LOG)] == [longer, LOG, LOG]
+
+
+def test_pointer_quotes_the_text_as_it_was_sent():
+    transform = new_optimiser({})
+    text = json.dumps([{"id": i} for i in range(100)], indent=2)
+    assert transform(text).startswith('[{"id":0},')
+    assert """starting '[{"id":0},""" in transform(text)
+
+
+def test_pointer_is_off_unless_old_results_are_sure_to_stay():
+    def points(management: object) -> bool:
+        transform = new_optimiser({"context_management": management})
+        return [transform(LOG), transform(LOG)][1] != LOG
+
+    assert points(None)
+    assert points({"edits": [{"type": "clear_thinking_20251015"}]})
+    assert not points({"edits": [{"type": "clear_tool_uses_20250919"}]})
+    both = [{"type": "clear_thinking_20251015"}, {"type": "clear_tool_uses_20250919"}]
+    assert not points({"edits": both})
+    assert not points({"edits": "unexpected"})
+    assert not points(["unexpected"])
