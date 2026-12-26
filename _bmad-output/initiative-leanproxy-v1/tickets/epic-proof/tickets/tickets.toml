@@ -1,0 +1,18 @@
+# Table order is build order. `id` is permanent. `owner` is a note for people and their agents;
+# tickets.py ignores it. Progress lives in each story's plan file.
+
+[[entry]]
+id = 1
+type = "story"
+slug = "benchmark-tasks"
+title = "20 benchmark tasks with automatic checks"
+owner = "Dev B (Lilakhiz)"
+description = "There are 20 small coding tasks, each with a check that decides pass or fail by itself. A person tries 5 of them by hand and confirms the check judged correctly."
+verify = "A person does 5 tasks by hand, at least one of each kind, and agrees with the check's answer every time."
+covers = ["E03-REQ-01", "E03-REQ-02", "E03-REQ-03", "E03-REQ-04", "E03-REQ-05", "E03-REQ-06"]
+okrs = ["OKR-3"]
+invariants = ["INV-3"]
+after = []
+hitl = true
+risk = "high"
+refine = true
