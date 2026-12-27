@@ -52,6 +52,33 @@ python benchmarks/tasks.py check bug-not-query ../try-1     # PASS or FAIL
 The solutions are in `benchmarks/task_list.py`: do not read it first, and never show it to an
 agent. A check runs the code it is given, so only check code you trust.
 
+## Benchmark runs
+
+**This spends real money.** It needs Claude Code, your key in `ANTHROPIC_API_KEY` and a limit in
+US dollars. Both developers agree the model and the limit first.
+
+```bash
+python benchmarks/bench.py --model <model> --limit 1 --setup no-proxy --setup leanproxy bug-not-query
+python benchmarks/trial.py --model <model> --limit 5 --setup no-proxy --setup leanproxy  # 5 tasks
+python benchmarks/trial.py    # only show the table and the price of the full run, free
+```
+
+Each run is saved in `benchmarks/results.jsonl`. The limit covers all runs in that file. The last
+request can go a little over it, so also set a limit on the provider's website. If a cost is
+unknown, no new run starts until you write the real cost in the file.
+
+For free test runs on NVIDIA, put your key in `NVIDIA_API_KEY` and use `--nvidia` without a limit:
+
+```bash
+python benchmarks/bench.py --nvidia --model qwen/qwen4-35b-a3b --setup no-proxy bug-not-query
+```
+
+These runs show tokens and passes. Their cost is always zero, so they say nothing about cost.
+
+To compare another proxy, start it with `http://127.0.0.1:8790` as its provider address, then add
+`--setup name=http://127.0.0.1:<its port>`. The agent can run any command on your computer: this
+is not a sandbox. It may not have pytest.
+
 ## Current limits (v0)
 
 - Only tool results in `/v1/messages` and `/v1/chat/completions` are rewritten. Other paths,
