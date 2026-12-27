@@ -2,9 +2,11 @@
 
 python benchmarks/full.py --model <model> --limit <dollars> --setup <setup>...  # SPENDS MONEY
 python benchmarks/full.py --methods --model <model> --limit <dollars>           # SPENDS MONEY
+python benchmarks/full.py --hiding --model <model> --limit <dollars>            # SPENDS MONEY
 python benchmarks/full.py                                                       # free: report only
 
 --methods runs leanproxy with one shrinking method off at a time, once for each task.
+--hiding runs leanproxy with one hiding method on at a time, once for each task.
 Start a stopped command again and it only does the runs that are not saved yet.
 After a change in leanproxy, add --since <date> so that older runs do not count.
 """
@@ -20,6 +22,7 @@ import bench
 from task_list import TASKS
 from trial import money
 
+from leanproxy.hiding import HIDERS
 from leanproxy.transforms import METHODS
 
 Row = dict[str, Any]
@@ -74,26 +77,31 @@ def waste(rows: list[Row]) -> list[str]:
 
 
 def methods(setups: dict[str, list[Row]]) -> list[str]:
-    """What each method is worth, from the runs with only that method off."""
+    """What each method is worth, from the runs with only that method off (or on, if it hides)."""
     by_task: dict[str, dict[str, list[Row]]] = defaultdict(lambda: defaultdict(list))
     for setup, rows in setups.items():
         for row in rows:
             by_task[setup][row["task"]].append(row)
-    if not any(WITHOUT + name in setups for name in METHODS):
+    # method -> the setup with it on, the setup with it off
+    pairs: dict[str, tuple[str, str]] = {}
+    if any(WITHOUT + name in setups for name in METHODS):
+        pairs |= {name: ("leanproxy", WITHOUT + name) for name in METHODS}
+    if any(bench.WITH + name in setups for name in HIDERS):
+        pairs |= {name: (bench.WITH + name, "leanproxy") for name in HIDERS}
+    if not pairs:
         return []
-    normal = by_task["leanproxy"]
     out = ["", f"{'method':12}{'tasks':>7}{'cost without it':>18}{'advice':>9}  breaks"]
-    for name in METHODS:
-        off = by_task[WITHOUT + name]
-        both = [task for task in TASKS if normal[task] and off[task]]
+    for name, (with_it, without_it) in pairs.items():
+        on, off = by_task[with_it], by_task[without_it]
+        both = [task for task in TASKS if on[task] and off[task]]
         breaks = [
             task
             for task in both
             if any(row["passed"] for row in off[task])
-            and not any(row["passed"] for row in normal[task])
+            and not any(row["passed"] for row in on[task])
         ]
-        priced = [task for task in both if known_cost(normal[task]) and known_cost(off[task])]
-        cost_on = sum(mean(known_cost(normal[task])) for task in priced)
+        priced = [task for task in both if known_cost(on[task]) and known_cost(off[task])]
+        cost_on = sum(mean(known_cost(on[task])) for task in priced)
         cost_off = sum(mean(known_cost(off[task])) for task in priced)
         more = cost_off / cost_on - 1 if cost_on else None
         advice = "unknown"
@@ -111,7 +119,7 @@ def report(rows: list[Row], rounds: int = 3) -> str:
         models[row["model"]][row["setup"]].append(row)
     out = []
     for model, setups in models.items():
-        compared = {k: v for k, v in setups.items() if not k.startswith(WITHOUT)}
+        compared = {k: v for k, v in setups.items() if not k.startswith((WITHOUT, bench.WITH))}
         out += [f"Comparison with {model}", *comparison(compared, rounds)]
         out += [*waste(setups.get("leanproxy", [])), *methods(setups), ""]
     unknown = [f"  {r['id']} {r['setup']} {r['task']}" for r in rows if r["cost"] is None]
@@ -127,6 +135,7 @@ def main(args: list[str]) -> int:
     )
     parser.add_argument("--rounds", type=int, choices=(1, 2, 3), help="runs per task: normally 3")
     parser.add_argument("--methods", action="store_true", help="one method off at a time")
+    parser.add_argument("--hiding", action="store_true", help="one hiding method on at a time")
     parser.add_argument("--since", type=date.fromisoformat, help="ignore runs before this date")
     own, rest = parser.parse_known_args(args)
 
@@ -138,11 +147,13 @@ def main(args: list[str]) -> int:
         rows = [row for row in saved() if row["model"] == model]
         return Counter((row["task"], row["setup"]) for row in chosen(rows, rounds))
 
-    rounds = own.rounds or (1 if own.methods and rest else 3)
+    rounds = own.rounds or (1 if (own.methods or own.hiding) and rest else 3)
     code = 0
     if rest:
         if own.methods:
             rest += [x for name in METHODS for x in ("--setup", WITHOUT + name)]
+        if own.hiding:
+            rest += [x for name in HIDERS for x in ("--setup", bench.WITH + name)]
         code = bench.main([*rest, *list(TASKS) * rounds], done)
     print(report(saved(), own.rounds or 3))
     return code
