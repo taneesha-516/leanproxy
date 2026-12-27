@@ -8,7 +8,8 @@ For free test runs on NVIDIA, put your key in NVIDIA_API_KEY, use --nvidia and l
 
 Give more than one --setup or task to run them all. A setup is no-proxy, leanproxy (started for
 you), or name=http://127.0.0.1:<port> for another proxy that is already running and sends its
-requests to http://127.0.0.1:8790 (the meter).
+requests to http://127.0.0.1:8790 (the meter). leanproxy-no-<method> is leanproxy with that one
+shrinking method off, for example leanproxy-no-paths.
 
 Every setup ends at the meter: agent -> [proxy] -> meter -> provider. So tokens are counted in
 the same way for all. Only the meter has the real key.
@@ -32,7 +33,8 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Iterator
+from collections import Counter
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -44,14 +46,17 @@ import httpx
 from task_list import TASKS, Task
 from tasks import ROOT, check, prepare
 from translate import to_anthropic, to_openai, to_stream
+from waste import tool_results
 
 from leanproxy.prices import cost
+from leanproxy.transforms import METHODS
 
 PROVIDER = "https://api.anthropic.com"
 NVIDIA = "https://integrate.api.nvidia.com"  # free, with a limit on requests per minute
 METER_PORT = 8790
 RESULTS = ROOT / "benchmarks" / "results.jsonl"
 TOOLS = "Bash,Read,Edit,Write,Glob,Grep"
+LEANPROXY = {"leanproxy": ""} | {f"leanproxy-no-{name}": name for name in METHODS}
 AGENT = ["claude", "-p", "--bare", "--no-session-persistence", "--strict-mcp-config"]
 AGENT += ["--tools", TOOLS, "--allowedTools", TOOLS]
 COUNTS = ("input_new", "cache_read", "cache_write_5m", "cache_write_1h", "output")
@@ -123,6 +128,13 @@ class Run:
     counts: dict[str, int] = field(default_factory=lambda: dict.fromkeys(COUNTS, 0))
     cost: float | None = 0.0
     notes: list[str] = field(default_factory=list)
+    results: dict[str, tuple[str, int]] = field(default_factory=dict)  # each tool result once
+
+    def tool_chars(self) -> dict[str, int]:
+        total: Counter[str] = Counter()
+        for kind, chars in self.results.values():
+            total[kind] += chars
+        return dict(total)
 
     def note(self, text: str) -> None:
         if text not in self.notes:
@@ -214,6 +226,7 @@ class MeterHandler(BaseHTTPRequestHandler):
             run.note("limit")
             return self.refuse(403, "The spending limit is reached.")
 
+        run.results |= tool_results(body)
         if meter.free:
             return self.forward_free(run, path, body)
 
@@ -350,11 +363,12 @@ def address(setup: str, meter_url: str, home: Path) -> Iterator[str]:
     """Where the agent sends its requests in this setup."""
     if setup == "no-proxy":
         yield meter_url
-    elif setup == "leanproxy":
+    elif setup in LEANPROXY:
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
         env = clean_env(home) | {"LEAN_PORT": str(port), "ANTHROPIC_UPSTREAM": meter_url}
+        env["LEAN_DISABLE_METHODS"] = LEANPROXY[setup]
         command = [sys.executable, "-m", "leanproxy"]
         quiet = subprocess.DEVNULL
         proxy = subprocess.Popen(command, env=env, stdin=quiet, stdout=quiet, stderr=quiet)
@@ -367,6 +381,15 @@ def address(setup: str, meter_url: str, home: Path) -> Iterator[str]:
         url = setup.partition("=")[2]
         wait_open(url, 0)
         yield url
+
+
+def read_delay(url: str) -> float | None:
+    """The p95 of the delay leanproxy added, or None while /stats does not show it."""
+    try:
+        delay = httpx.get(f"{url}/stats", timeout=5).json().get("added_delay_p95_ms")
+    except (httpx.HTTPError, ValueError, AttributeError):
+        return None
+    return delay if type(delay) in (int, float) else None
 
 
 def kill(process: subprocess.Popen[bytes]) -> None:
@@ -443,6 +466,8 @@ def run_task(task: Task, setup: str, meter: Meter, seconds: float) -> dict[str, 
                 finally:
                     took = time.monotonic() - began
                     meter.end()
+                if setup in LEANPROXY:
+                    row["delay_p95_ms"] = read_delay(url)
             if not problem and run.requests == 0:
                 problem = "no requests"
             if not problem and "limit" not in run.notes:
@@ -451,7 +476,7 @@ def run_task(task: Task, setup: str, meter: Meter, seconds: float) -> dict[str, 
         meter.end()
         notes = ", ".join([problem] * bool(problem) + run.notes)
         row |= {"cost": run.cost, "seconds": round(took, 1), "requests": run.requests}
-        row |= {**run.counts, "note": notes}
+        row |= {**run.counts, "tool_chars": run.tool_chars(), "note": notes}
         save(row)
     return row
 
@@ -465,12 +490,15 @@ def dollars(text: str) -> float:
 
 def setup_name(text: str) -> str:
     local = re.fullmatch(r"[a-z][a-z0-9-]*=http://(127\.0\.0\.1|localhost):\d{1,5}", text)
-    if text not in ("no-proxy", "leanproxy") and not local:
+    if text != "no-proxy" and text not in LEANPROXY and not local:
         raise ValueError
     return text
 
 
-def main(args: list[str]) -> int:
+def main(
+    args: list[str], done: Callable[[str], Counter[tuple[str, str]]] = lambda model: Counter()
+) -> int:
+    """`done` tells for a model how often each (task, setup) is saved: those are skipped."""
     formatter = argparse.RawDescriptionHelpFormatter
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=formatter)
     parser.add_argument("--model", required=True)
@@ -493,6 +521,7 @@ def main(args: list[str]) -> int:
         parser.error(f"{AGENT[0]} is not installed")
     provider, limit = (NVIDIA, math.inf) if free else (PROVIDER, options.limit)
     spent = 0.0 if free else spent_so_far()
+    skip = done(options.model)
     try:
         meter = Meter(METER_PORT, provider, key, options.model, limit, spent)
     except OSError:
@@ -501,6 +530,10 @@ def main(args: list[str]) -> int:
     try:
         for name in options.task:
             for setup in options.setup:
+                pair = (name, setup.partition("=")[0])
+                if skip[pair] > 0:
+                    skip[pair] -= 1
+                    continue
                 if meter.spent >= meter.limit:
                     print(f"Stopped: ${meter.spent:.4f} of ${meter.limit:.2f} is spent.")
                     return 1

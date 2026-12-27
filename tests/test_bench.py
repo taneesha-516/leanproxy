@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import bench
+import full
 import pytest
 from task_list import TASKS
 
@@ -43,7 +44,11 @@ for _ in range(times):
     body = {"model": model, "stream": action != "plain", "max_tokens": 9,
             "system": [{"type": "text", "text": "You are an agent",
                         "cache_control": {"type": "ephemeral"}}],
-            "messages": [{"role": "user", "content": json.dumps(seen) + "MARKER"}]}
+            "messages": [{"role": "user", "content": json.dumps(seen) + "MARKER"},
+                {"role": "assistant", "content": [{"type": "tool_use", "id": "a", "name": "Bash",
+                    "input": {}}]},
+                {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "a",
+                    "content": "src/a.py:1:MARKER\nsrc/a.py:2:MARKER"}]}]}
     request = urllib.request.Request(
         os.environ["ANTHROPIC_BASE_URL"] + "/v1/messages?beta=true",
         json.dumps(body).encode(),
@@ -295,3 +300,33 @@ def test_no_secret_is_saved_or_shown(run, capfd):
 def test_a_setup_must_be_on_this_computer(provider, setup):
     with pytest.raises(SystemExit):
         bench.main(["--model", MODEL, "--limit", "1", "--setup", setup, HUNT])
+
+
+def test_a_stopped_full_run_carries_on_without_doubles(run, provider, monkeypatch):
+    monkeypatch.setattr(full, "TASKS", {HUNT: TASKS[HUNT]})
+    run(HUNT)  # sets the pretend agent, and is one saved run
+    command = ["--model", MODEL, "--setup", "no-proxy", "--setup", "leanproxy", "--limit"]
+    assert full.main([*command, str(2.5 * PRICE)]) == 1  # stops at the limit
+    assert len(bench.load()) == 3
+    assert full.main([*command, "100"]) == 0
+    assert full.main([*command, "100"]) == 0  # nothing left to do
+    rows = bench.load()
+    assert sorted(r["setup"] for r in rows) == ["leanproxy"] * 3 + ["no-proxy"] * 3
+    assert len({r["id"] for r in rows}) == len(provider.seen) == 6
+
+
+def test_one_method_can_be_off_while_the_others_work(run):
+    _, rows = run(HUNT, setups=("no-proxy", "leanproxy", "leanproxy-no-paths", "leanproxy-no-json"))
+    plain, normal, no_paths, no_json = (r["tool_chars"]["other command"] for r in rows)
+    assert plain == no_paths > normal == no_json
+
+
+def test_the_delay_is_read_from_stats_or_unknown(monkeypatch):
+    def stats(value):
+        reply = bench.httpx.Response(200, json=value)
+        monkeypatch.setattr(bench.httpx, "get", lambda url, timeout: reply)
+        return bench.read_delay("http://x")
+
+    assert stats({"added_delay_p95_ms": 12.5}) == 12.5
+    assert stats({"added_delay_p95_ms": "unknown"}) is None
+    assert stats({}) is None
