@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from leanproxy.adapters import rewrite_anthropic, rewrite_openai
-from leanproxy.transforms import optimise
+from leanproxy.transforms import METHODS, new_optimiser
 
 DROP_REQUEST = {"host", "content-length", "connection", "accept-encoding", "x-leanproxy"}
 DROP_RESPONSE = {"content-length", "connection", "transfer-encoding", "keep-alive"}
@@ -22,6 +22,17 @@ REWRITERS = {"v1/messages": rewrite_anthropic, "v1/chat/completions": rewrite_op
 def _skip_tools_from_env() -> frozenset[str]:
     raw = os.getenv("LEAN_SKIP_TOOLS", "Read,read_file,view")
     return frozenset(name.strip() for name in raw.split(",") if name.strip())
+
+
+def _disabled_methods_from_env() -> frozenset[str]:
+    names = {name.strip() for name in os.getenv("LEAN_DISABLE_METHODS", "").split(",")} - {""}
+    if unknown := sorted(names - set(METHODS)):
+        # Stop here: a typo that is quietly ignored would spoil a benchmark run.
+        raise SystemExit(
+            f"LEAN_DISABLE_METHODS has unknown names: {', '.join(unknown)}. "
+            f"Valid names: {', '.join(METHODS)}"
+        )
+    return frozenset(names)
 
 
 @dataclass
@@ -34,6 +45,7 @@ class Config:
     )
     enabled: bool = field(default_factory=lambda: os.getenv("LEAN_ENABLED", "1") != "0")
     skip_tools: Collection[str] = field(default_factory=_skip_tools_from_env)
+    disabled_methods: Collection[str] = field(default_factory=_disabled_methods_from_env)
 
 
 def _shrink(raw: bytes, path: str, config: Config, stats: dict[str, int]) -> bytes:
@@ -45,7 +57,7 @@ def _shrink(raw: bytes, path: str, config: Config, stats: dict[str, int]) -> byt
         body: Any = json.loads(raw)
         if not isinstance(body, dict):
             return raw
-        savings = rewrite(body, optimise, config.skip_tools)
+        savings = rewrite(body, new_optimiser(body, config.disabled_methods), config.skip_tools)
         if savings.chars_after >= savings.chars_before:
             return raw
         encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
