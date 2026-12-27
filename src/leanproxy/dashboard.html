@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The browser itself blocks anything that is not from this proxy. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<link rel="icon" href="data:,">
+<title>leanproxy</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f3f5f1, #131a17);
+    --ink: light-dark(#17211c, #e6ece7);
+    --quiet: light-dark(#55625a, #9daca3);
+    --line: light-dark(#c9d1ca, #33403a);
+    --saved: light-dark(#0b6b45, #6fd3a3);
+    --alert: light-dark(#97301c, #ffab98);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh; min-height: 100dvh;
+    display: grid; align-content: center;
+    padding: 2rem clamp(1.25rem, 6vw, 6rem);
+    background: var(--page); color: var(--ink);
+    font: 1.0625rem/1.5 system-ui, sans-serif;
+  }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 2.5rem 4rem; }
+  dl > div { border-top: 2px solid var(--line); padding-top: 1rem; }
+  dt { color: var(--quiet); }
+  dd {
+    font-size: clamp(2.75rem, 9vw, 5.5rem); line-height: 1.15; font-weight: 600;
+    letter-spacing: -0.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+  }
+  #saved { color: var(--saved); }
+  .unknown dd { color: var(--quiet) !important; font-weight: 400; }
+  #status { min-height: 3em; margin-top: 2rem; max-width: 60ch; color: var(--alert); }
+</style>
+</head>
+<body>
+<main>
+  <h1 hidden>leanproxy</h1>
+  <dl>
+    <div class="unknown"><dt>Money spent</dt><dd id="spent">…</dd></div>
+    <div class="unknown"><dt>Money saved (estimate)</dt><dd id="saved">…</dd></div>
+  </dl>
+  <p id="status" role="status"></p>
+</main>
+<noscript>This page needs JavaScript to read the numbers.</noscript>
+<script>
+  const dollars = new Intl.NumberFormat("en-US", {
+    style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4,
+  });
+
+  function show(id, value, missing) {
+    const known = typeof value === "number";
+    const place = document.getElementById(id);
+    place.textContent = known ? dollars.format(value) : missing;
+    place.parentElement.classList.toggle("unknown", !known);
+  }
+
+  function say(text) {  // only on a change, or a screen reader repeats it every time
+    const status = document.getElementById("status");
+    if (status.textContent !== text) status.textContent = text;
+  }
+
+  async function refresh() {
+    try {
+      const reply = await fetch("stats", { cache: "no-store", signal: AbortSignal.timeout(2000) });
+      if (!reply.ok) throw new Error();
+      const stats = await reply.json();
+      show("spent", stats.spent_usd, "unknown");
+      show("saved", stats.saved_usd_estimate, "unknown");
+      say("");
+    } catch {
+      show("spent", null, "–");
+      show("saved", null, "–");
+      say("leanproxy is not answering. Start it again, and the numbers come back by themselves.");
+    }
+    setTimeout(refresh, 2000);  // with the 2 seconds above: never older than 5 seconds
+  }
+  refresh();
+</script>
+</body>
+</html>

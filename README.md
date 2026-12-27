@@ -18,7 +18,9 @@ export ANTHROPIC_BASE_URL=http://127.0.0.1:8787
 export OPENAI_BASE_URL=http://127.0.0.1:8787/v1
 ```
 
-`GET /stats` shows estimated savings. Send `x-leanproxy: off` to bypass one request.
+`GET /stats` shows estimated savings. Open `http://127.0.0.1:8787/dashboard` in a browser to see the
+money spent and saved: it says "unknown" until `/stats` has `spent_usd` and `saved_usd_estimate`.
+Send `x-leanproxy: off` to bypass one request.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
