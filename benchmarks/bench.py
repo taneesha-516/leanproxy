@@ -315,6 +315,23 @@ class MeterHandler(BaseHTTPRequestHandler):
         return {k: v for k, v in reply.headers.items() if k.lower() not in DROP_REPLY}
 
 
+def code_version() -> str:
+    """A fingerprint of src/leanproxy. It stays the same after a merge or a change in the docs.
+
+    To compare with a release: git rev-parse --short=12 v1.0.0:src/leanproxy
+    """
+
+    def git(*args: str) -> str:
+        command = ["git", "-C", str(ROOT), *args]
+        return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
+
+    try:
+        changed = git("status", "--porcelain", "--", "src/leanproxy")
+        return git("rev-parse", "--short=12", "HEAD:src/leanproxy") + "-changed" * bool(changed)
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
 def load() -> list[dict[str, Any]]:
     """All saved runs. The last line of a run wins: the first one only says that it started."""
     if not RESULTS.exists():
@@ -456,6 +473,7 @@ def run_task(
         "cost": 0.0 if meter.free else None,
         "passed": False,
         "note": "never finished",
+        "code": code_version(),
     }
     if cheap:
         row["cheap_model"] = cheap

@@ -90,7 +90,8 @@ def test_routing_has_its_own_line_and_changes_no_other():
     plain = every("leanproxy", 0.1, 3)
     lines = table(plain + with_routing(0.05, 2))
     assert ["leanproxy-routing", "58/60", "$3.0000", "$0.0500", "-"] in lines
-    assert all(line in lines for line in table(plain))
+    # Only the count of all saved runs differs
+    assert all(line in lines for line in table(plain) if line[:2] != ["All", "saved"])
 
 
 @pytest.mark.parametrize(
