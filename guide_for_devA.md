@@ -71,7 +71,7 @@ PR 6 is Dev A's own architecture draft. Akhilesh reviews that one.
 
 ### Where the full stories are
 
-All stories for weeks 5 to 7, and the earlier ones, are on the branch `origin/story/1.6-remaining-stories`. It has no PR yet. Read a story without changing branch:
+All stories for weeks 5 to 7, and the earlier ones, are on the branch `origin/story/1.6-remaining-stories`. That is PR 19. Read a story without changing branch:
 
 ```bash
 git show origin/story/1.6-remaining-stories:<path from Part 4>
@@ -83,13 +83,13 @@ All paths in Part 4 start with `_bmad-output/initiative-leanproxy-v1/tickets/`. 
 
 ## Part 2: Review what is waiting
 
-Twelve PRs wait for Dev A. Most of her stories build on them, so this comes first. For each one: read the changes, explain them in 3 to 5 simple lines, list real problems, and let **her** decide. She presses approve, or tells you to.
+Thirteen PRs wait for Dev A. Most of her stories build on them, so this comes first. For each one: read the changes, explain them in 3 to 5 simple lines, list real problems, and let **her** decide. She presses approve, or tells you to.
 
 Go in this order:
 
 | Order | PRs | What to look at |
 | --- | --- | --- |
-| 1 | 8, then 12 | Stories only, no code. Does she agree with her share? |
+| 1 | 8, then 12, then 19 | Stories and this guide only, no code. Does she agree with her share? |
 | 2 | 7, then 9, then 10 | Shrinking. PR 10 also changes her file `app.py` |
 | 3 | 11, then 13, then 14 | Benchmark. PR 13 adds `src/leanproxy/prices.py`, which needs her yes. PR 14 needs PR 10 merged first |
 | 4 | 15 | Saved copies. Also changes `app.py` |
