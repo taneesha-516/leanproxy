@@ -19,18 +19,29 @@ def client():
         yield client
 
 
-def test_the_page_shows_two_numbers_from_stats(client):
+def test_the_page_shows_real_numbers_from_stats(client):
     reply = client.get("/dashboard")
     assert reply.status_code == 200 and reply.headers["content-type"].startswith("text/html")
-    assert re.findall(r"stats\.(\w+)", reply.text) == ["spent_usd", "saved_usd_estimate"]
+    used = re.findall(r"stats\.(\w+)", reply.text)
+    assert used[:2] == ["spent_usd", "saved_usd_estimate"]  # story 6.1 adds these two
+    assert used[2:] == ["requests", "tool_chars_before", "tool_chars_after"]
+    assert set(used[2:]) <= client.get("/stats").json().keys()
     assert re.findall(r"<dt>(.*?)</dt>", reply.text) == ["Money spent", "Money saved (estimate)"]
+
+
+def test_the_demo_is_labelled_as_a_demo(client):
+    page = client.get("/dashboard").text
+    assert page.count('<p class="tag fake">Demo number</p>') == 2  # one beside each amount
+    assert "Demo, not live" in page and "made-up requests" in page
 
 
 def test_the_page_loads_nothing_from_the_internet(client):
     page = client.get("/dashboard").text
+    # The font is inside the page. Its letters are taken out, as they can look like an address.
+    page = re.sub(r"url\(data:font/woff2;base64,[\w+/=]+\)", "", page)
     assert "default-src 'none'; connect-src 'self'" in page
     assert not re.search(r"https?:|//\w|@import|url\(", page)
-    assert re.findall(r"(?:src|href)=\"(.*?)\"", page) == ["data:,"]
+    assert all(link.startswith("data:") for link in re.findall(r"(?:src|href)=\"(.*?)\"", page))
     assert re.findall(r"fetch\((.*?),", page) == ['"stats"']
 
 

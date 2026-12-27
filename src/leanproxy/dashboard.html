@@ -4,82 +4,318 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The browser itself blocks anything that is not from this proxy. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<link rel="icon" href="data:,">
-<title>leanproxy</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="theme-color" content="#151619">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 16 16'%3E%3Cpath fill='%23151619' d='M0 0h16v16H0z'/%3E%3Ccircle cx='8' cy='6.5' r='4.5' fill='%23ff9a2e'/%3E%3Cpath fill='%23d9d4c8' d='M6 12h4v1H6zM6.5 14h3v1h-3z'/%3E%3C/svg%3E">
+<title>leanproxy dashboard</title>
 <style>
+  /* Anybody, cut down to one weight and the letters used here. Copyright 2020 The Anybody
+     Project Authors. SIL Open Font License 1.1, scripts.sil.org/OFL */
+  @font-face { font-family: Anybody; font-weight: 800; src: url(data:font/woff2;base64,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) format("woff2"); }
   :root {
-    color-scheme: light dark;
-    --page: light-dark(#f3f5f1, #131a17);
-    --ink: light-dark(#17211c, #e6ece7);
-    --quiet: light-dark(#55625a, #9daca3);
-    --line: light-dark(#c9d1ca, #33403a);
-    --saved: light-dark(#0b6b45, #6fd3a3);
-    --alert: light-dark(#97301c, #ffab98);
+    color-scheme: dark;
+    --night: #151619; --raised: #202228; --chalk: #ece7dc; --dim: #a5a29a;
+    --amber: #ff9a2e; --red: #ff4d3d; --blue: #4f8dff; --green: #1fc48c;
+    --display: Anybody, "Arial Narrow", Impact, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
   body {
-    min-height: 100vh; min-height: 100dvh;
-    display: grid; align-content: center;
-    padding: 2rem clamp(1.25rem, 6vw, 6rem);
-    background: var(--page); color: var(--ink);
-    font: 1.0625rem/1.5 system-ui, sans-serif;
+    min-height: 100vh; min-height: 100dvh; overflow-x: clip;
+    display: grid; grid-template-rows: auto 1fr; gap: 1rem;
+    padding: 1.25rem clamp(1.25rem, 5vw, 5rem) 2rem;
+    background: var(--night); color: var(--chalk);
+    font: 1.0625rem/1.45 "Instrument Sans", system-ui, sans-serif;
   }
-  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 2.5rem 4rem; }
-  dl > div { border-top: 2px solid var(--line); padding-top: 1rem; }
-  dt { color: var(--quiet); }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+  h1 { font: 800 2rem/1 var(--display); letter-spacing: .02em; margin-right: auto; }
+  button {
+    border: 1.5px solid var(--chalk); border-radius: 0; background: none; color: inherit;
+    font: inherit; font-weight: 600; padding: .5rem .9rem; min-height: 2.75rem; cursor: pointer;
+  }
+  button:hover { background: var(--chalk); color: var(--night); }
+  .tag { border: 1.5px dashed; padding: .2rem .6rem; font-size: .9rem; font-weight: 600; }
+  #mode { color: var(--dim); }
+  .live #mode { color: var(--green); border-style: solid; }
+  .demo #mode { color: var(--night); background: var(--amber); border-color: var(--amber); }
+  .off #mode { color: var(--red); }
+  main { display: grid; align-content: space-evenly; gap: 1.25rem; }
+
+  #machine { width: min(100%, 118vh); margin: 0 auto; }
+  svg { display: block; width: 100%; overflow: visible; }
+  svg * { vector-effect: non-scaling-stroke; }
+  .line { fill: none; stroke: var(--chalk); stroke-width: 2; stroke-linejoin: round; }
+  .soft { fill: none; stroke: var(--dim); stroke-width: 1.5; }
+  .solid { fill: var(--raised); stroke: var(--chalk); stroke-width: 2; stroke-linejoin: round; }
+  .gear { fill: none; stroke: var(--dim); stroke-width: 7; vector-effect: none; }
+  .hot { fill: none; stroke: var(--amber); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .red { fill: var(--red); }
+  .halo { fill: var(--amber); filter: blur(22px); }
+  ol { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 -5.8%; text-align: center; }  /* centred under the drawings */
+  li { padding: 0 .5rem; }
+  li strong { display: block; }
+  li span { display: block; min-height: 2.9em; color: var(--dim); font-variant-numeric: tabular-nums; transition: opacity .3s; }
+  li span.wait { opacity: 0; transition: none; }
+
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem 4rem; }
+  dl > div { position: relative; border-top: 2px solid var(--chalk); padding-top: .75rem; }
+  .fake { display: none; position: absolute; right: 0; top: .75rem; color: var(--amber); }
+  .demo .fake { display: block; }
   dd {
-    font-size: clamp(2.75rem, 9vw, 5.5rem); line-height: 1.15; font-weight: 600;
-    letter-spacing: -0.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+    --size: clamp(3.75rem, 11vw, 8rem); min-height: var(--size);
+    font: 800 var(--size)/1 var(--display);
+    font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
   }
-  #saved { color: var(--saved); }
-  .unknown dd { color: var(--quiet) !important; font-weight: 400; }
-  #status { min-height: 3em; margin-top: 2rem; max-width: 60ch; color: var(--alert); }
+  #saved { color: var(--green); }
+  .unknown dd { color: var(--dim) !important; font-size: calc(var(--size) / 2); padding-top: .25em; }
+  #status { min-height: 3em; max-width: 65ch; }
+  .off #status { color: var(--red); }
+  @media (max-width: 600px) {
+    body { font-size: 1rem; }
+    li { padding: 0 .25rem; }
+    ol { font-size: .875rem; line-height: 1.35; }
+    li span { min-height: 5.4em; }
+  }
 </style>
 </head>
 <body>
+<header>
+  <h1>leanproxy</h1>
+  <span id="mode" class="tag">Connecting</span>
+  <button id="play" type="button">Play the demo</button>
+</header>
 <main>
-  <h1 hidden>leanproxy</h1>
+  <div id="machine">
+    <svg viewBox="20 20 860 262" aria-hidden="true">
+      <path class="soft" d="M130 215H770"/>
+      <!-- Your request: the light bulb. -->
+      <circle id="glow" class="halo" cx="130" cy="108" r="66"/>
+      <path class="line" d="M106 188c0-22-46-34-46-82a70 70 0 0 1 140 0c0 48-46 60-46 82z"/>
+      <circle id="gear1" class="gear" cx="106" cy="98" r="19" stroke-dasharray="4 3.46"/>
+      <circle class="soft" cx="106" cy="98" r="7"/>
+      <circle id="gear2" class="gear" cx="153" cy="88" r="13" stroke-dasharray="4 4.17"/>
+      <circle class="soft" cx="153" cy="88" r="4"/>
+      <path class="soft" d="M118 188v-40M142 188v-40"/>
+      <path id="filament" class="hot" d="M118 148l-8-14 10-8 5 13 6-13 6 13 5-13 9 8-9 14"/>
+      <path class="solid" d="M106 188h48v34h-48zM114 222h32v9h-32z"/>
+      <path class="line" d="M106 199h48M106 210h48"/>
+
+      <!-- leanproxy: the press, with a dial for how much smaller. -->
+      <circle class="soft" cx="450" cy="98" r="50"/>
+      <circle class="gear" cx="450" cy="98" r="58" stroke-dasharray="1.5 7.61" style="stroke:var(--chalk)"/>
+      <path id="needle" class="hot" d="M450 98V56"/>
+      <circle cx="450" cy="98" r="6" fill="var(--chalk)"/>
+      <path class="line" d="M355 262V172H545V262M335 262H565"/>
+      <g id="packet">
+        <path id="text" fill="var(--chalk)"/>
+        <path id="ask" fill="var(--amber)"/>
+      </g>
+      <path id="jawL" class="solid" d="M-16 180h16v70h-16zM-34 209h18v12h-18z"/>
+      <path id="jawR" class="solid" d="M0 180h16v70H0zM16 209h18v12H16z"/>
+
+      <!-- The AI: a racing engine. -->
+      <circle id="heat" class="halo" cx="770" cy="130" r="60"/>
+      <path class="line" d="M759 190V74q0-10-9-14h18M781 190V74q0-10 9-14h-18"/>
+      <g id="bankL" transform="translate(770 212) rotate(-34)"><path class="solid" d="M-24-128h48v82h-48z"/><path class="red" d="M-29-150h58v22h-58z"/><path class="soft" d="M-24-116h48M-24-108h48M-24-100h48"/><path class="line" d="M-24-108h-20q-14 0-14 16v36M-24-90h-10q-10 0-10 12v22"/></g>
+      <g id="bankR" transform="translate(770 212) rotate(34)"><path class="solid" d="M-24-128h48v82h-48z"/><path class="red" d="M-29-150h58v22h-58z"/><path class="soft" d="M-24-116h48M-24-108h48M-24-100h48"/><path class="line" d="M24-108h20q14 0 14 16v36M24-90h10q10 0 10 12v22"/></g>
+      <path class="solid" d="M726 186l20-22h48l20 22v52l-18 24h-52l-18-24z"/>
+      <path id="rods" class="line" style="stroke-width:5"/>
+      <path id="pistonL" d="M-19-9h38v18h-38z" fill="var(--chalk)"/>
+      <path id="pistonR" d="M-19-9h38v18h-38z" fill="var(--chalk)"/>
+      <circle class="line" cx="770" cy="212" r="29"/>
+      <circle id="pin" r="6" fill="var(--amber)"/>
+    </svg>
+    <ol>
+      <li><strong>Your request</strong><span id="came"></span></li>
+      <li><strong>leanproxy</strong><span id="shrunk"></span></li>
+      <li><strong>The AI</strong><span id="sent"></span></li>
+    </ol>
+  </div>
   <dl>
-    <div class="unknown"><dt>Money spent</dt><dd id="spent">…</dd></div>
-    <div class="unknown"><dt>Money saved (estimate)</dt><dd id="saved">…</dd></div>
+    <div class="unknown"><dt>Money spent</dt><dd id="spent">…</dd><p class="tag fake">Demo number</p></div>
+    <div class="unknown"><dt>Money saved (estimate)</dt><dd id="saved">…</dd><p class="tag fake">Demo number</p></div>
   </dl>
   <p id="status" role="status"></p>
 </main>
 <noscript>This page needs JavaScript to read the numbers.</noscript>
 <script>
+  const $ = (id) => document.getElementById(id);
   const dollars = new Intl.NumberFormat("en-US", {
     style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4,
   });
+  const count = (n) => Math.round(n).toLocaleString("en-US");
+  const requests = (n) => `${count(n)} ${n === 1 ? "request" : "requests"}`;
+  const percent = (part, whole) => Math.floor(100 * part / whole);  // never says 100% while some is left
+  const known = (value) => typeof value === "number";
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
 
   function show(id, value, missing) {
-    const known = typeof value === "number";
-    const place = document.getElementById(id);
-    place.textContent = known ? dollars.format(value) : missing;
-    place.parentElement.classList.toggle("unknown", !known);
+    $(id).textContent = known(value) ? dollars.format(value) : missing;
+    $(id).parentElement.classList.toggle("unknown", !known(value));
   }
 
-  function say(text) {  // only on a change, or a screen reader repeats it every time
-    const status = document.getElementById("status");
-    if (status.textContent !== text) status.textContent = text;
+  function say(id, text) {  // only on a change, or a screen reader repeats it every time
+    if ($(id).textContent !== text) $(id).textContent = text;
   }
+
+  // ---- What is true now ----
+  let now = null;       // last real numbers; null while leanproxy does not answer
+  let base = null;      // the real numbers already animated
+  let choice = null;    // demo button: true or false once pressed, null = decide by itself
+  let run = null;       // the animation playing now
+  let demo = { spent: 0, saved: 0, turn: 0 };
+  let tried = false;
+
+  const inDemo = () => choice ?? now?.requests === 0;
+
+  // Made up. Priced at $3 per million tokens, 4 characters per token, plus 20,000 tokens of other text.
+  const DEMO = [[48200, 13100], [9600, 6900], [71500, 11800], [22400, 9300]];
+  function demoRun() {
+    const [before, after] = DEMO[demo.turn++ % DEMO.length];
+    const saved = (before - after) / 4 * 3e-6;
+    return { n: 1, before, after, saved, spent: (20000 + after / 4) * 3e-6, demo: true };
+  }
+
+  function liveRun() {
+    if (!now || !base || now.requests <= base.requests) return null;
+    const saved = known(now.saved) && known(base.saved) ? now.saved - base.saved : null;
+    const next = { n: now.requests - base.requests, before: now.before - base.before, after: now.after - base.after, saved };
+    base = now;
+    return next;
+  }
+
+  function paint() {
+    const fake = inDemo();
+    const mode = fake ? "demo" : now ? "live" : tried ? "off" : "";
+    document.body.className = mode;
+    say("mode", { demo: "Demo, not live", live: "Live", off: "Stopped" }[mode] ?? "Connecting");
+    say("play", fake ? "Stop the demo" : "Play the demo");
+    show("spent", fake ? demo.spent : now?.spent, now ? "unknown" : tried ? "–" : "…");
+    show("saved", fake ? demo.saved : now?.saved, now ? "unknown" : tried ? "–" : "…");
+    const stopped = tried && !now
+      ? "leanproxy is not answering. Start it again, and the numbers come back by themselves." : "";
+    say("status", fake
+      ? `${stopped || (now?.requests === 0 ? "No requests have come in yet." : "")} This demo uses made-up requests, priced at $3 per million tokens. It stops when a real request arrives.`.trim()
+      : stopped || (now && !(known(now.spent) && known(now.saved))
+        ? "Requests and sizes are live. This version of leanproxy does not report dollars yet." : ""));
+  }
+
+  // ---- The words under the machine ----
+  function savedText(chars, usd) {
+    if (known(usd)) return `${dollars.format(usd)} saved`;
+    return chars ? `About ${count(chars / 4)} tokens saved` : "";
+  }
+  function words(came, shrunk, sent) { say("came", came); say("shrunk", shrunk); say("sent", sent); }
+  function reveal(t) {
+    $("shrunk").classList.toggle("wait", t < 2.2);
+    $("sent").classList.toggle("wait", t < 3.1);
+  }
+  function runWords(r) {
+    const less = r.before - r.after;
+    if (!less) return words(`${requests(r.n)} just now`, "Nothing to shrink, passed on unchanged", "Sent as it was");
+    words(`${requests(r.n)} just now, ${count(r.before)} characters of tool output`,
+      `Now ${count(r.after)} characters, ${percent(less, r.before)}% smaller`, savedText(less, r.saved));
+  }
+  function rest() {
+    reveal(9);
+    if (!now) words("", "", "");
+    else if (!now.requests) words("Waiting for the first one", "", "");
+    else {
+      const less = now.before - now.after;
+      words(`${requests(now.requests)} so far`,
+        less ? `${percent(less, now.before)}% less tool output so far` : "Nothing to shrink so far",
+        savedText(less, now.saved));
+    }
+    draw(9, { ratio: now?.before ? now.after / now.before : 1 });
+  }
+
+  // ---- The machine ----
+  const FULL = 120;
+  let angle = 0.6;
+  function draw(t, { ratio }) {
+    const ramp = (a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+    const light = now || run ? 0.3 + 0.7 * (ramp(0, 0.4) - ramp(3.8, 4.8)) : 0;
+    $("glow").style.opacity = light * 0.5;
+    $("filament").style.stroke = light ? "" : "var(--dim)";
+    $("gear1").setAttribute("transform", `rotate(${angle * 14} 106 98)`);
+    $("gear2").setAttribute("transform", `rotate(${-angle * 20} 153 88)`);
+
+    const squeeze = ramp(1.4, 2.2);
+    const width = FULL * (1 - squeeze * (1 - Math.max(0.04, ratio)));
+    const x = 220 + 230 * ramp(0.3, 1.3) + 235 * ramp(2.4, 3.1);
+    $("packet").style.opacity = ramp(0.2, 0.5) - ramp(2.9, 3.15);
+    $("packet").setAttribute("transform", `translate(${x} 215)`);
+    $("text").setAttribute("d", `M${-width / 2} -27h${width}v54h${-width}z`);
+    $("ask").setAttribute("d", `M${-width / 2 - 10} -27h10v54h-10z`);  // your words: never squeezed
+    const grip = 80 - (80 - width / 2 - 2) * (ramp(1.2, 1.4) - ramp(2.2, 2.4));
+    $("jawL").setAttribute("transform", `translate(${450 - grip - 10} 0)`);
+    $("jawR").setAttribute("transform", `translate(${450 + grip} 0)`);
+    $("needle").setAttribute("transform", `rotate(${-120 + 240 * squeeze * (1 - ratio)} 450 98)`);
+
+    $("heat").style.opacity = 0.45 * (ramp(3, 3.3) - ramp(4.2, 5.4));
+    const px = 20 * Math.cos(angle), py = 20 * Math.sin(angle);
+    let rods = "";
+    for (const [id, lean] of [["pistonL", -34], ["pistonR", 34]]) {
+      const ux = Math.sin(lean * Math.PI / 180), uy = -Math.cos(lean * Math.PI / 180);
+      const up = px * ux + py * uy + Math.sqrt(72 ** 2 - (px * uy - py * ux) ** 2);
+      $(id).setAttribute("transform", `translate(${770 + ux * up} ${212 + uy * up}) rotate(${lean})`);
+      rods += `M${770 + px} ${212 + py}L${770 + ux * up} ${212 + uy * up}`;
+    }
+    $("rods").setAttribute("d", rods);
+    $("pin").setAttribute("cx", 770 + px); $("pin").setAttribute("cy", 212 + py);
+    return 1.2 * (1 - ramp(4.2, 5.4)) + 24 * (ramp(3, 3.4) - ramp(4.2, 5.4));  // engine speed
+  }
+
+  function play() {  // one run at a time; requests that come in meanwhile share the next one
+    if (run) return;
+    const next = inDemo() ? demoRun() : liveRun();
+    if (!next) return rest();
+    run = next;
+    reveal(0);
+    const ratio = next.before ? next.after / next.before : 1;
+    let start = null, last = 0, paid = !next.demo;
+    runWords(next);
+    function frame(at) {
+      if (run !== next) return;  // stopped
+      start ??= at;
+      const t = still.matches ? 9 : (at - start) / 1000;
+      angle += draw(t, { ratio }) * Math.min(0.05, t - last) * (still.matches ? 0 : 1);
+      last = t;
+      reveal(t);
+      if (!paid && t > 3.1) { paid = true; demo.spent += next.spent; demo.saved += next.saved; paint(); }
+      if (t < 5.4) requestAnimationFrame(frame);
+      else setTimeout(() => { if (run === next) { run = null; play(); } }, still.matches ? 5000 : 1200);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  $("play").onclick = () => {
+    choice = !inDemo();
+    demo = { spent: 0, saved: 0, turn: 0 };
+    run = null;
+    paint(); play();
+  };
 
   async function refresh() {
     try {
       const reply = await fetch("stats", { cache: "no-store", signal: AbortSignal.timeout(2000) });
       if (!reply.ok) throw new Error();
       const stats = await reply.json();
-      show("spent", stats.spent_usd, "unknown");
-      show("saved", stats.saved_usd_estimate, "unknown");
-      say("");
+      now = {
+        spent: stats.spent_usd, saved: stats.saved_usd_estimate, requests: stats.requests,
+        before: stats.tool_chars_before, after: stats.tool_chars_after,
+      };
+      if (!base || now.requests < base.requests) base = now;  // first look, or leanproxy restarted
+      if (now.requests > base.requests && inDemo()) choice = false;  // the real thing wins
     } catch {
-      show("spent", null, "–");
-      show("saved", null, "–");
-      say("leanproxy is not answering. Start it again, and the numbers come back by themselves.");
+      now = null;
     }
+    tried = true;
+    if (run?.demo && !inDemo()) run = null;
+    paint(); play();
     setTimeout(refresh, 2000);  // with the 2 seconds above: never older than 5 seconds
   }
-  refresh();
+  rest(); refresh();
 </script>
 </body>
 </html>

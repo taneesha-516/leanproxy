@@ -20,6 +20,8 @@ export OPENAI_BASE_URL=http://127.0.0.1:8787/v1
 
 `GET /stats` shows estimated savings. Open `http://127.0.0.1:8787/dashboard` in a browser to see the
 money spent and saved: it says "unknown" until `/stats` has `spent_usd` and `saved_usd_estimate`.
+Each new request plays through the light bulb, the press and the engine. Before the first request the
+page plays a demo with made-up numbers, and says so.
 Send `x-leanproxy: off` to bypass one request.
 
 | Variable | Default | Meaning |
