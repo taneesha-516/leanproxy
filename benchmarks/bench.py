@@ -9,7 +9,8 @@ For free test runs on NVIDIA, put your key in NVIDIA_API_KEY, use --nvidia and l
 Give more than one --setup or task to run them all. A setup is no-proxy, leanproxy (started for
 you), or name=http://127.0.0.1:<port> for another proxy that is already running and sends its
 requests to http://127.0.0.1:8790 (the meter). leanproxy-no-<method> is leanproxy with that one
-shrinking method off, for example leanproxy-no-paths.
+shrinking method off, for example leanproxy-no-paths. leanproxy-routing is leanproxy that sends
+simple steps to the cheaper model you name with --cheap.
 
 Every setup ends at the meter: agent -> [proxy] -> meter -> provider. So tokens are counted in
 the same way for all. Only the meter has the real key.
@@ -49,6 +50,7 @@ from translate import to_anthropic, to_openai, to_stream
 from waste import tool_results
 
 from leanproxy.prices import cost
+from leanproxy.router import CHEAP_MODELS
 from leanproxy.transforms import METHODS
 
 PROVIDER = "https://api.anthropic.com"
@@ -56,9 +58,13 @@ NVIDIA = "https://integrate.api.nvidia.com"  # free, with a limit on requests pe
 METER_PORT = 8790
 RESULTS = ROOT / "benchmarks" / "results.jsonl"
 TOOLS = "Bash,Read,Edit,Write,Glob,Grep"
-LEANPROXY = {"leanproxy": ""} | {f"leanproxy-no-{name}": name for name in METHODS}
+ROUTING = "leanproxy-routing"
+LEANPROXY: dict[str, dict[str, str]] = {"leanproxy": {}, ROUTING: {}}  # setup -> extra settings
+LEANPROXY |= {f"leanproxy-no-{name}": {"LEAN_DISABLE_METHODS": name} for name in METHODS}
 AGENT = ["claude", "-p", "--bare", "--no-session-persistence", "--strict-mcp-config"]
 AGENT += ["--tools", TOOLS, "--allowedTools", TOOLS]
+# The settings of story 5.2. No other code reads them yet.
+STRONG_SETTING, CHEAP_SETTING = "LEAN_STRONG_MODEL", "LEAN_CHEAP_MODEL"
 COUNTS = ("input_new", "cache_read", "cache_write_5m", "cache_write_1h", "output")
 # The agent and the proxies get only these variables, so no key or token of yours.
 KEEP_ENV = """SYSTEMROOT WINDIR SYSTEMDRIVE COMSPEC PATHEXT PROGRAMFILES PROGRAMFILES(X86)
@@ -124,7 +130,9 @@ def mark(body: dict[str, Any], run_id: str) -> None:
 class Run:
     id: str = field(default_factory=lambda: secrets.token_hex(8))
     token: str = field(default_factory=lambda: secrets.token_urlsafe(32))
+    cheap: str = ""  # the only other model this run may use: just for routing
     requests: int = 0
+    cheap_requests: int = 0
     counts: dict[str, int] = field(default_factory=lambda: dict.fromkeys(COUNTS, 0))
     cost: float | None = 0.0
     notes: list[str] = field(default_factory=list)
@@ -164,9 +172,9 @@ class Meter(ThreadingHTTPServer):
         self.lock = threading.Lock()
         self.client = httpx.Client(timeout=httpx.Timeout(600, connect=10))
 
-    def begin(self) -> Run:
+    def begin(self, cheap: str = "") -> Run:
         with self.lock:
-            self.run = Run()
+            self.run = Run(cheap=cheap)
             return self.run
 
     def end(self) -> None:
@@ -217,7 +225,7 @@ class MeterHandler(BaseHTTPRequestHandler):
             mark(body, run.id)
         except (ValueError, KeyError, TypeError, AttributeError):
             return self.refuse(400, "The meter cannot read this request.")
-        if model != meter.model:
+        if model != meter.model and (not run.cheap or model != run.cheap):
             run.note("other model")
             return self.refuse(403, "Every setup must use the chosen model.")
         if run.cost is None:
@@ -242,6 +250,7 @@ class MeterHandler(BaseHTTPRequestHandler):
             return self.answer(reply.status_code, self.reply_headers(reply), reply.content)
 
         run.requests += 1
+        run.cheap_requests += model == run.cheap
         before, run.cost = run.cost, None  # unknown until we have read the counts
         started, received = False, bytearray()
         try:
@@ -264,7 +273,7 @@ class MeterHandler(BaseHTTPRequestHandler):
             return None
         streamed = "event-stream" in reply.headers.get("content-type", "")
         counts = read_counts(bytes(received), streamed)
-        price = None if counts is None else cost(meter.model, **counts)
+        price = None if counts is None else cost(model, **counts)
         if counts is None or price is None:
             return None
         run.add(counts)
@@ -359,7 +368,9 @@ def wait_open(url: str, seconds: float) -> None:
 
 
 @contextlib.contextmanager
-def address(setup: str, meter_url: str, home: Path) -> Iterator[str]:
+def address(
+    setup: str, meter_url: str, home: Path, strong: str = "", cheap: str = ""
+) -> Iterator[str]:
     """Where the agent sends its requests in this setup."""
     if setup == "no-proxy":
         yield meter_url
@@ -368,7 +379,9 @@ def address(setup: str, meter_url: str, home: Path) -> Iterator[str]:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
         env = clean_env(home) | {"LEAN_PORT": str(port), "ANTHROPIC_UPSTREAM": meter_url}
-        env["LEAN_DISABLE_METHODS"] = LEANPROXY[setup]
+        env |= LEANPROXY[setup]
+        if setup == ROUTING:
+            env |= {STRONG_SETTING: strong, CHEAP_SETTING: cheap}
         command = [sys.executable, "-m", "leanproxy"]
         quiet = subprocess.DEVNULL
         proxy = subprocess.Popen(command, env=env, stdin=quiet, stdout=quiet, stderr=quiet)
@@ -429,8 +442,11 @@ def run_agent(prompt: str, model: str, folder: Path, env: dict[str, str], second
     return "crash" if agent.returncode else ""
 
 
-def run_task(task: Task, setup: str, meter: Meter, seconds: float) -> dict[str, Any]:
-    run = meter.begin()
+def run_task(
+    task: Task, setup: str, meter: Meter, seconds: float, cheap: str = ""
+) -> dict[str, Any]:
+    cheap = cheap if setup == ROUTING else ""
+    run = meter.begin(cheap)
     row: dict[str, Any] = {
         "id": run.id,
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -441,6 +457,8 @@ def run_task(task: Task, setup: str, meter: Meter, seconds: float) -> dict[str, 
         "passed": False,
         "note": "never finished",
     }
+    if cheap:
+        row["cheap_model"] = cheap
     save(row)  # if this program is killed, the cost stays unknown and no new run starts
     began = time.monotonic()
     took = 0.0
@@ -451,7 +469,7 @@ def run_task(task: Task, setup: str, meter: Meter, seconds: float) -> dict[str, 
             home.mkdir()
             prepare(task, folder)
             meter_url = f"http://127.0.0.1:{meter.server_port}"
-            with address(setup, meter_url, home) as url:
+            with address(setup, meter_url, home, meter.model, cheap) as url:
                 env = clean_env(home) | {
                     "ANTHROPIC_BASE_URL": url,
                     "ANTHROPIC_API_KEY": run.token,
@@ -476,6 +494,8 @@ def run_task(task: Task, setup: str, meter: Meter, seconds: float) -> dict[str, 
         meter.end()
         notes = ", ".join([problem] * bool(problem) + run.notes)
         row |= {"cost": run.cost, "seconds": round(took, 1), "requests": run.requests}
+        if cheap:
+            row["cheap_requests"] = run.cheap_requests
         row |= {**run.counts, "tool_chars": run.tool_chars(), "note": notes}
         save(row)
     return row
@@ -486,6 +506,12 @@ def dollars(text: str) -> float:
     if not 0 < value < math.inf:
         raise ValueError
     return value
+
+
+def routing_is_built() -> bool:
+    """Without this check, runs before story 5.2 would cost money and never use a cheap model."""
+    code = "".join(x.read_text(encoding="utf-8") for x in (ROOT / "src").rglob("*.py"))
+    return STRONG_SETTING in code and CHEAP_SETTING in code
 
 
 def setup_name(text: str) -> str:
@@ -505,6 +531,7 @@ def main(
     parser.add_argument("--limit", type=dollars, help="US dollars, for all runs")
     parser.add_argument("--nvidia", action="store_true", help="free test runs: needs no --limit")
     parser.add_argument("--setup", required=True, action="append", type=setup_name)
+    parser.add_argument("--cheap", choices=sorted(CHEAP_MODELS), help=f"for {ROUTING}")
     parser.add_argument("--seconds", default=900, type=dollars, help="time for one run")
     parser.add_argument("task", nargs="+", choices=TASKS, metavar="task")
     options = parser.parse_args(args)
@@ -517,6 +544,11 @@ def main(
         parser.error(f"set {key_name} first")
     if not free and cost(options.model, 0, 0, 0, 0, 0) is None:
         parser.error(f"src/leanproxy/prices.py has no price for {options.model}")
+    if ROUTING in options.setup:
+        if free or not options.cheap or options.cheap == options.model:
+            parser.error(f"{ROUTING} needs --cheap <another model>, and cannot use --nvidia")
+        if not routing_is_built():
+            parser.error("leanproxy cannot route yet: story 5.2 comes first")
     if not shutil.which(AGENT[0]):
         parser.error(f"{AGENT[0]} is not installed")
     provider, limit = (NVIDIA, math.inf) if free else (PROVIDER, options.limit)
@@ -537,7 +569,7 @@ def main(
                 if meter.spent >= meter.limit:
                     print(f"Stopped: ${meter.spent:.4f} of ${meter.limit:.2f} is spent.")
                     return 1
-                row = run_task(TASKS[name], setup, meter, options.seconds)
+                row = run_task(TASKS[name], setup, meter, options.seconds, options.cheap)
                 price = "unknown" if row["cost"] is None else f"${row['cost']:.4f}"
                 result = "PASS" if row["passed"] else "FAIL"
                 print(name, row["setup"], result, price, f"{row['seconds']}s", row["note"])

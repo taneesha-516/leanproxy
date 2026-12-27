@@ -90,6 +90,15 @@ After a change in leanproxy, add `--since 2027-01-11` to both commands, or old r
 `--methods` compares with the `leanproxy` runs of the first command. It runs each task once, so a
 small difference can be luck.
 
+Routing (easy steps go to a cheaper model) is measured as its own setup, after the first command:
+
+```bash
+python benchmarks/full.py --model <model> --cheap <model> --limit <dollars> --setup leanproxy-routing
+```
+
+The report shows it on its own line and says if it is worth using. It cannot run yet: leanproxy
+only has the rule ([docs/routing.md](docs/routing.md)), and nothing calls it.
+
 To compare another proxy, start it with `http://127.0.0.1:8790` as its provider address, then add
 `--setup name=http://127.0.0.1:<its port>`. The agent can run any command on your computer: this
 is not a sandbox. It may not have pytest.

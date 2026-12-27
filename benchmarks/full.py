@@ -25,6 +25,7 @@ from leanproxy.transforms import METHODS
 Row = dict[str, Any]
 WITHOUT = "leanproxy-no-"
 WORTH_IT = 0.02  # keep a method if the tasks cost at least this much more without it
+MAX_LOST = 2  # routing may pass at most this many runs fewer, out of 60
 # These runs did not get a fair chance, so they are done again. Their cost still counts.
 UNFAIR = ("limit", "never finished", "runner error")
 
@@ -105,6 +106,25 @@ def methods(setups: dict[str, list[Row]]) -> list[str]:
     return [*out, "Advice only. Run a broken task 3 times first: one run can fail by luck."]
 
 
+def routing(setups: dict[str, list[Row]]) -> list[str]:
+    """Is routing worth it? The numbers themselves are in the comparison."""
+    plain, routed = setups.get("leanproxy", []), setups.get(bench.ROUTING, [])
+    if not routed:
+        return []
+    names = " and ".join(sorted({row["cheap_model"] for row in routed}))
+    steps = sum(row.get("cheap_requests", 0) for row in routed)
+    out = ["", f"Routing sent {steps} steps to {names}."]
+    if not steps:
+        return [*out, "So these runs say nothing about routing."]
+    full = len(TASKS) * 3
+    if any(len(known_cost(rows)) < full for rows in (plain, routed)):
+        return [*out, f"No advice yet: it needs {full} runs with a known cost, with and without."]
+    dearer = sum(known_cost(routed)) > sum(known_cost(plain))
+    lost = sum(row["passed"] for row in plain) - sum(row["passed"] for row in routed)
+    advice = "describe it as an experiment" if dearer or lost > MAX_LOST else "it is worth using"
+    return [*out, f"Advice: {advice}. It stays off by default either way."]
+
+
 def report(rows: list[Row], rounds: int = 3) -> str:
     models: dict[str, dict[str, list[Row]]] = defaultdict(lambda: defaultdict(list))
     for row in chosen(rows, rounds):
@@ -113,7 +133,7 @@ def report(rows: list[Row], rounds: int = 3) -> str:
     for model, setups in models.items():
         compared = {k: v for k, v in setups.items() if not k.startswith(WITHOUT)}
         out += [f"Comparison with {model}", *comparison(compared, rounds)]
-        out += [*waste(setups.get("leanproxy", [])), *methods(setups), ""]
+        out += [*waste(setups.get("leanproxy", [])), *methods(setups), *routing(setups), ""]
     unknown = [f"  {r['id']} {r['setup']} {r['task']}" for r in rows if r["cost"] is None]
     if unknown:
         out += ["Cost unknown, so not in the costs above:", *unknown]
