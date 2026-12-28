@@ -16,3 +16,67 @@ after = []
 hitl = true
 risk = "high"
 refine = true
+
+[[entry]]
+id = 2
+type = "story"
+slug = "rival-setups"
+title = "Headroom and TokenLean run on our machines"
+owner = "Dev A (taneesha-516)"
+description = "Headroom and TokenLean both run locally, with their versions written down and model switching off. A person starts them with their own API key."
+verify = "The other developer follows the written steps and gets one real reply through each rival, or reads why it is not compared."
+covers = ["E03-REQ-07", "E03-REQ-08", "E03-REQ-09", "E03-REQ-10"]
+okrs = ["OKR-2"]
+invariants = ["INV-3"]
+after = ["2.1"]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+slug = "benchmark-runner"
+title = "One command runs a task and records the result"
+owner = "Dev B (Lilakhiz)"
+description = "One command runs an AI agent on a task through a chosen setup, then saves tokens, cost, pass or fail, and time. It refuses to run without a spending limit; a person supplies the API key and the limit."
+verify = "With a small limit set, run one task with no proxy and once through leanproxy; both save a full result. Remove the limit and the command refuses to start."
+covers = ["E03-REQ-11", "E03-REQ-12", "E03-REQ-13", "E03-REQ-14", "E03-REQ-15", "E03-REQ-16", "E03-REQ-17", "E03-REQ-18", "E03-REQ-19", "E03-REQ-20", "E03-REQ-21"]
+okrs = ["OKR-2", "OKR-3"]
+invariants = ["INV-3"]
+after = [1, "2.1"]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+slug = "added-delay"
+title = "/stats shows the delay the proxy adds"
+owner = "Dev A (taneesha-516)"
+description = "`/stats` shows how much time the proxy adds to a request, so we know that it does not slow the agent down."
+verify = "Send 100 large saved requests through the proxy; `/stats` shows a delay under 100 ms for 95 of them."
+covers = ["E03-REQ-22", "E03-REQ-23", "E03-REQ-24", "E03-REQ-25"]
+okrs = ["OKR-4"]
+invariants = ["INV-3"]
+after = ["2.1"]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+slug = "trial-run"
+title = "Trial of 5 tasks and the price of the full run"
+owner = "Dev B (Lilakhiz)"
+description = "A small trial runs 5 tasks on every setup and gives a price for the full run. Both people agree the trial's spending limit first, then say yes or no to the full price."
+verify = "Both developers read the trial table and the full price, and write their yes or no in the pull request."
+covers = ["E03-REQ-26", "E03-REQ-27", "E03-REQ-28", "E03-REQ-29", "E03-REQ-30"]
+okrs = ["OKR-2", "OKR-3"]
+invariants = ["INV-3"]
+after = [2, 3]
+hitl = true
+risk = "high"
+refine = true
