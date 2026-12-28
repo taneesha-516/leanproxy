@@ -6,7 +6,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from leanproxy.__main__ import main
 from leanproxy.app import Config, create_app
+from leanproxy.transforms import METHODS
 
 NOISY = "\n".join(["waiting for server to start"] * 40)
 STREAM = b'data: {"delta":"hi"}\n\ndata: [DONE]\n\n'
@@ -102,3 +104,82 @@ def test_unreachable_upstream_returns_502():
     upstream = httpx.AsyncClient(transport=httpx.MockTransport(fail))
     with TestClient(create_app(Config(), upstream)) as test_client:
         assert test_client.get("/v1/models").status_code == 502
+
+
+LOG = "\n".join(f"line {i}" for i in range(200))
+
+
+def test_repeated_result_is_sent_once(client, provider):
+    body = {"messages": [{"role": "tool", "tool_call_id": str(i), "content": LOG} for i in "12"]}
+    client.post("/v1/chat/completions", json=body)
+    client.post("/v1/chat/completions", json=body)
+    assert provider.requests[0].content == provider.requests[1].content  # no memory between them
+    first, second = json.loads(provider.requests[0].content)["messages"]
+    assert first["content"] == LOG
+    assert second["content"].startswith("[same text as the earlier tool output")
+
+
+def repeated_body(tools: list[tuple[str, str]], **extra) -> dict:
+    uses = [{"type": "tool_use", "id": str(i), "name": t} for i, (t, _) in enumerate(tools)]
+    results = [
+        {"type": "tool_result", "tool_use_id": str(i), "content": text}
+        for i, (_, text) in enumerate(tools)
+    ]
+    messages = [{"role": "assistant", "content": uses}, {"role": "user", "content": results}]
+    return {"messages": messages, **extra}
+
+
+def test_no_pointer_when_the_provider_may_drop_old_results(client, provider):
+    management = {"edits": [{"type": "clear_tool_uses_20250919"}]}
+    tools = [("Bash", LOG), ("Bash", LOG)]
+    client.post("/v1/messages", json=repeated_body(tools))
+    client.post("/v1/messages", json=repeated_body(tools, context_management=management))
+    assert b"[same text as" in provider.requests[0].content
+    assert b"[same text as" not in provider.requests[1].content
+
+
+def test_no_pointer_when_it_would_also_fit_a_file_read(client, provider):
+    edited = LOG.replace("line 100", "line changed")
+    body = repeated_body([("Bash", LOG), ("Read", edited), ("Bash", LOG)])
+    client.post("/v1/messages", json=body)
+    sent = json.loads(provider.requests[0].content)["messages"][1]["content"]
+    assert [block["content"] for block in sent] == [LOG, edited, LOG]
+
+
+LONG = "\n".join(f"step {i} compiled module_{i}" for i in range(60))
+# One text per method that only this method shortens. `duplicate` needs the same text twice.
+SHORTENED_BY = {
+    "json": json.dumps({"rows": [1, 2, 3]}, indent=2),
+    "noise": "\x1b[31mred\x1b[0m",
+    "repeats": NOISY,
+    "paths": "src/a.py:1:x\nsrc/a.py:2:y",
+    "duplicate": LONG,
+}
+
+
+def send_all(client: TestClient, provider: Provider) -> dict[str, str]:
+    """Send every text in one request; return what the provider got for each method."""
+    texts = {**SHORTENED_BY, "first": LONG}
+    order = ["first", *METHODS]
+    content = [{"type": "tool_result", "tool_use_id": m, "content": texts[m]} for m in order]
+    body = {"model": "m", "messages": [{"role": "user", "content": content}]}
+    client.post("/v1/messages", json=body)
+    sent = json.loads(provider.requests[-1].content)["messages"][0]["content"]
+    return {block["tool_use_id"]: block["content"] for block in sent}
+
+
+@pytest.mark.parametrize("off", ["", *METHODS])
+def test_only_the_listed_method_is_off(monkeypatch, provider, off):
+    monkeypatch.setenv("LEAN_DISABLE_METHODS", f" {off} ,")
+    upstream = httpx.AsyncClient(transport=httpx.MockTransport(provider))
+    with TestClient(create_app(client=upstream)) as client:
+        monkeypatch.setenv("LEAN_DISABLE_METHODS", "json,noise,repeats,duplicate,paths")
+        sent = send_all(client, provider)  # the change after start has no effect
+    assert {m for m in METHODS if sent[m] == SHORTENED_BY[m]} == ({off} if off else set())
+
+
+def test_unknown_method_name_stops_the_start(monkeypatch):
+    monkeypatch.setenv("LEAN_DISABLE_METHODS", "json,pathz")
+    monkeypatch.setattr("uvicorn.run", lambda *_, **__: pytest.fail("the proxy started"))
+    with pytest.raises(SystemExit, match="pathz.*json, noise, repeats, duplicate, paths"):
+        main()
