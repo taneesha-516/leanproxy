@@ -1,0 +1,82 @@
+# Table order is build order. `id` is permanent. `owner` is a note for people and their agents;
+# tickets.py ignores it. Progress lives in each story's plan file.
+
+[[entry]]
+id = 1
+type = "story"
+slug = "cache-marker"
+title = "Requests without a cache marker get one"
+owner = "Dev A (taneesha-516)"
+description = "If an agent forgot to ask Claude for the cheap repeat price, the proxy asks for it."
+verify = "Send the same long request twice without a marker; the second reply reports cached tokens."
+covers = ["E04-REQ-01", "E04-REQ-02", "E04-REQ-03", "E04-REQ-04"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-3", "INV-4"]
+after = ["2.1", "2.6"]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+slug = "saved-copies"
+title = "Hidden text is saved for 24 hours"
+owner = "Dev B (Lilakhiz)"
+description = "Before a method hides text, the full text is saved on the user's own computer and deleted after 24 hours. Story 4.3 reads these copies."
+verify = "Save a text, read it back and compare: every byte is the same. Move its date back 25 hours and it is deleted."
+covers = ["E04-REQ-05", "E04-REQ-06", "E04-REQ-07", "E04-REQ-08", "E04-REQ-09"]
+okrs = ["OKR-3"]
+invariants = ["INV-3", "INV-4"]
+after = ["3.7"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+slug = "show-command"
+title = "`leanproxy show` brings hidden text back"
+owner = "Dev A (taneesha-516)"
+description = "An agent or a person runs `leanproxy show <id>` and gets the full hidden text back."
+verify = "Take an id from a shortened result, run the command, and compare: every byte is the same."
+covers = ["E04-REQ-10", "E04-REQ-11", "E04-REQ-12", "E04-REQ-13"]
+okrs = ["OKR-3"]
+invariants = ["INV-2", "INV-3"]
+after = [2, "2.5"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+slug = "tests-and-logs"
+title = "Long test output and logs are cut to what matters"
+owner = "Dev B (Lilakhiz)"
+description = "Long test output keeps its failures and summary, and long logs keep their start, end and errors. The rest is hidden behind an id that `leanproxy show` opens."
+verify = "Run the 20 tasks with both methods on: at least 2% cheaper, and no task fails that passed before."
+covers = ["E04-REQ-14", "E04-REQ-15", "E04-REQ-16", "E04-REQ-17", "E04-REQ-18", "E04-REQ-19"]
+okrs = ["OKR-1", "OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-4"]
+after = [2, 3, "3.7"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+slug = "stack-traces"
+title = "Long error traces are shortened"
+owner = "Dev B (Lilakhiz)"
+description = "A long error trace keeps its message and the lines from the user's own code. The library lines are hidden behind an id."
+verify = "Shorten a real 60-line trace: the message and the user's own files are still there, and `leanproxy show` returns the rest."
+covers = ["E04-REQ-20", "E04-REQ-21", "E04-REQ-22", "E04-REQ-23", "E04-REQ-24"]
+okrs = ["OKR-1", "OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-4"]
+after = [4]
+hitl = false
+risk = "medium"
+refine = true
