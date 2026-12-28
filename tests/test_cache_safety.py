@@ -3,11 +3,16 @@
 import copy
 import json
 
+import pytest
+
 from leanproxy.adapters import rewrite_anthropic, rewrite_openai
-from leanproxy.transforms import optimise
+from leanproxy.transforms import new_optimiser
 
 NOISY = "\n".join(["retrying connection to database"] * 30)
 PRETTY = json.dumps({"rows": [{"id": i} for i in range(20)]}, indent=2)
+LOG = "\n".join(f"step {i} compiled module_{i}" for i in range(60))
+LOG_TWIN = LOG.replace("module_30", "module_XX")  # same first and last line, other content
+OUTPUTS = [NOISY, PRETTY, NOISY, "short", LOG, LOG, "short", LOG_TWIN, LOG, LOG_TWIN, LOG, PRETTY]
 
 
 def anthropic_turn(n: int, output: str) -> list[dict]:
@@ -24,21 +29,31 @@ def openai_turn(n: int, output: str) -> list[dict]:
     ]
 
 
-def check_prefix_stable(rewrite, make_turn):
+def check_prefix_stable(rewrite, make_turn, **extra):
     history: list[dict] = [{"role": "user", "content": "debug this"}]
     previous: list[dict] = []
-    for n, output in enumerate([NOISY, PRETTY, NOISY, "short"]):
+    for n, output in enumerate(OUTPUTS):
         history += make_turn(n, output)
-        body = {"messages": copy.deepcopy(history)}
-        rewrite(body, optimise, ())
+        body = {"messages": copy.deepcopy(history), **extra}
+        rewrite(body, new_optimiser(body), ())
         sent = body["messages"]
         assert json.dumps(sent[: len(previous)]) == json.dumps(previous)
         previous = sent
+    return previous
 
 
 def test_anthropic_prefix_is_stable():
-    check_prefix_stable(rewrite_anthropic, anthropic_turn)
+    sent = check_prefix_stable(rewrite_anthropic, anthropic_turn)
+    assert "[same text as" in json.dumps(sent)  # the pointer really was in play
 
 
 def test_openai_prefix_is_stable():
-    check_prefix_stable(rewrite_openai, openai_turn)
+    sent = check_prefix_stable(rewrite_openai, openai_turn)
+    assert "[same text as" in json.dumps(sent)
+
+
+@pytest.mark.parametrize("edit", ["clear_tool_uses_20250919", "compact_20260112"])
+def test_prefix_is_stable_when_the_provider_drops_results(edit):
+    management = {"edits": [{"type": edit}]}
+    sent = check_prefix_stable(rewrite_anthropic, anthropic_turn, context_management=management)
+    assert "[same text as" not in json.dumps(sent)

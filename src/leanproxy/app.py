@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from leanproxy.adapters import rewrite_anthropic, rewrite_openai
-from leanproxy.transforms import optimise
+from leanproxy.transforms import new_optimiser
 
 DROP_REQUEST = {"host", "content-length", "connection", "accept-encoding", "x-leanproxy"}
 DROP_RESPONSE = {"content-length", "connection", "transfer-encoding", "keep-alive"}
@@ -45,7 +45,7 @@ def _shrink(raw: bytes, path: str, config: Config, stats: dict[str, int]) -> byt
         body: Any = json.loads(raw)
         if not isinstance(body, dict):
             return raw
-        savings = rewrite(body, optimise, config.skip_tools)
+        savings = rewrite(body, new_optimiser(body), config.skip_tools)
         if savings.chars_after >= savings.chars_before:
             return raw
         encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()

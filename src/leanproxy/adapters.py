@@ -2,6 +2,9 @@
 
 User text, system prompts, tool definitions and model output are never touched.
 This module is the contract between the gateway (Dev A) and the optimiser (Dev B).
+
+The transform may remember earlier results, so call it once per result, in message order,
+and pass a new one for every request.
 """
 
 from collections.abc import Callable, Collection
@@ -52,6 +55,8 @@ def rewrite_anthropic(
                 names[str(block.get("id"))] = str(block.get("name"))
             elif block.get("type") == "tool_result" and "content" in block:
                 if names.get(str(block.get("tool_use_id"))) in skip_tools:
+                    # Not rewritten, but shown to the transform so its pointers stay unambiguous.
+                    _rewrite_content(block["content"], transform, Savings())
                     continue
                 block["content"] = _rewrite_content(block["content"], transform, savings)
     return savings
@@ -70,6 +75,8 @@ def rewrite_openai(
                 names[str(call.get("id"))] = str(function.get("name"))
         if message.get("role") == "tool" and "content" in message:
             if names.get(str(message.get("tool_call_id"))) in skip_tools:
+                # Not rewritten, but shown to the transform so its pointers stay unambiguous.
+                _rewrite_content(message["content"], transform, Savings())
                 continue
             message["content"] = _rewrite_content(message["content"], transform, savings)
     return savings
