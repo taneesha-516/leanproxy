@@ -6,7 +6,7 @@ import json
 import pytest
 
 from leanproxy.adapters import rewrite_anthropic, rewrite_openai
-from leanproxy.transforms import new_optimiser
+from leanproxy.transforms import METHODS, new_optimiser
 
 NOISY = "\n".join(["retrying connection to database"] * 30)
 PRETTY = json.dumps({"rows": [{"id": i} for i in range(20)]}, indent=2)
@@ -31,13 +31,13 @@ def openai_turn(n: int, output: str) -> list[dict]:
     ]
 
 
-def check_prefix_stable(rewrite, make_turn, **extra):
+def check_prefix_stable(rewrite, make_turn, disabled=(), **extra):
     history: list[dict] = [{"role": "user", "content": "debug this"}]
     previous: list[dict] = []
     for n, output in enumerate(OUTPUTS):
         history += make_turn(n, output)
         body = {"messages": copy.deepcopy(history), **extra}
-        rewrite(body, new_optimiser(body), ())
+        rewrite(body, new_optimiser(body, disabled), ())
         sent = body["messages"]
         assert json.dumps(sent[: len(previous)]) == json.dumps(previous)
         previous = sent
@@ -59,3 +59,8 @@ def test_prefix_is_stable_when_the_provider_drops_results(edit):
     management = {"edits": [{"type": edit}]}
     sent = check_prefix_stable(rewrite_anthropic, anthropic_turn, context_management=management)
     assert "[same text as" not in json.dumps(sent)
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_prefix_is_stable_with_a_method_off(method):
+    check_prefix_stable(rewrite_anthropic, anthropic_turn, disabled={method})

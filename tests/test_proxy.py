@@ -6,7 +6,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from leanproxy.__main__ import main
 from leanproxy.app import Config, create_app
+from leanproxy.transforms import METHODS
 
 NOISY = "\n".join(["waiting for server to start"] * 40)
 STREAM = b'data: {"delta":"hi"}\n\ndata: [DONE]\n\n'
@@ -142,3 +144,42 @@ def test_no_pointer_when_it_would_also_fit_a_file_read(client, provider):
     client.post("/v1/messages", json=body)
     sent = json.loads(provider.requests[0].content)["messages"][1]["content"]
     assert [block["content"] for block in sent] == [LOG, edited, LOG]
+
+
+LONG = "\n".join(f"step {i} compiled module_{i}" for i in range(60))
+# One text per method that only this method shortens. `duplicate` needs the same text twice.
+SHORTENED_BY = {
+    "json": json.dumps({"rows": [1, 2, 3]}, indent=2),
+    "noise": "\x1b[31mred\x1b[0m",
+    "repeats": NOISY,
+    "paths": "src/a.py:1:x\nsrc/a.py:2:y",
+    "duplicate": LONG,
+}
+
+
+def send_all(client: TestClient, provider: Provider) -> dict[str, str]:
+    """Send every text in one request; return what the provider got for each method."""
+    texts = {**SHORTENED_BY, "first": LONG}
+    order = ["first", *METHODS]
+    content = [{"type": "tool_result", "tool_use_id": m, "content": texts[m]} for m in order]
+    body = {"model": "m", "messages": [{"role": "user", "content": content}]}
+    client.post("/v1/messages", json=body)
+    sent = json.loads(provider.requests[-1].content)["messages"][0]["content"]
+    return {block["tool_use_id"]: block["content"] for block in sent}
+
+
+@pytest.mark.parametrize("off", ["", *METHODS])
+def test_only_the_listed_method_is_off(monkeypatch, provider, off):
+    monkeypatch.setenv("LEAN_DISABLE_METHODS", f" {off} ,")
+    upstream = httpx.AsyncClient(transport=httpx.MockTransport(provider))
+    with TestClient(create_app(client=upstream)) as client:
+        monkeypatch.setenv("LEAN_DISABLE_METHODS", "json,noise,repeats,duplicate,paths")
+        sent = send_all(client, provider)  # the change after start has no effect
+    assert {m for m in METHODS if sent[m] == SHORTENED_BY[m]} == ({off} if off else set())
+
+
+def test_unknown_method_name_stops_the_start(monkeypatch):
+    monkeypatch.setenv("LEAN_DISABLE_METHODS", "json,pathz")
+    monkeypatch.setattr("uvicorn.run", lambda *_, **__: pytest.fail("the proxy started"))
+    with pytest.raises(SystemExit, match="pathz.*json, noise, repeats, duplicate, paths"):
+        main()
