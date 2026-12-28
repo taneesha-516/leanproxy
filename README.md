@@ -18,7 +18,11 @@ export ANTHROPIC_BASE_URL=http://127.0.0.1:8787
 export OPENAI_BASE_URL=http://127.0.0.1:8787/v1
 ```
 
-`GET /stats` shows estimated savings. Send `x-leanproxy: off` to bypass one request.
+`GET /stats` shows estimated savings and the token counts from the provider's replies: `input_new`,
+`cache_read`, `cache_write_5m`, `cache_write_1h` and `output`. No token is counted twice.
+`usage_unknown` is the number of replies without readable counts. That includes errors, and streamed
+OpenAI replies unless your app sets `stream_options: {"include_usage": true}`.
+Send `x-leanproxy: off` to bypass one request.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -45,5 +49,6 @@ ruff check . && ruff format --check . && mypy && pytest && python benchmarks/run
 - An agent that reads a file through a shell command (`cat config.json`) gets the shrunk text,
   so a later exact-match edit of that file can fail. Add the shell tool to `LEAN_SKIP_TOOLS`
   if you see this.
-- Savings on `/stats` are a characters/4 estimate, not billed tokens.
+- The savings on `/stats` are a characters/4 estimate, not billed tokens.
+- Replies from `/v1/responses` count as unknown until that format is supported.
 - There is no access control. Do not expose the port to a network.
