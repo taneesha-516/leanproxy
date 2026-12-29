@@ -62,8 +62,10 @@ def _shrink(raw: bytes, path: str, config: Config, stats: dict[str, int]) -> byt
         savings = rewrite(body, new_optimiser(body, config.disabled_methods), config.skip_tools)
         if savings.chars_after >= savings.chars_before:
             return raw
-        encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
-    except (ValueError, RecursionError):  # includes unencodable surrogates
+        # ASCII escapes, so a lone surrogate in one message cannot make this raise and
+        # send older messages unshrunk.
+        encoded = json.dumps(body, separators=(",", ":")).encode()
+    except (ValueError, RecursionError):
         return raw
     stats["tool_chars_before"] += savings.chars_before
     stats["tool_chars_after"] += savings.chars_after

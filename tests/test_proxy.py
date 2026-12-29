@@ -97,6 +97,21 @@ def test_unchanged_and_invalid_bodies_pass_through_byte_for_byte(client, provide
         assert provider.requests[-1].content == raw
 
 
+def test_broken_character_does_not_change_how_old_results_are_sent(client, provider):
+    body = anthropic_body("Bash")
+    client.post("/v1/messages", content=json.dumps(body))
+    use = {"type": "tool_use", "id": "2", "name": "Bash"}
+    result = {"type": "tool_result", "tool_use_id": "2", "content": "bad \ud800 character"}
+    body["messages"] += [
+        {"role": "assistant", "content": [use]},
+        {"role": "user", "content": [result]},
+    ]
+    client.post("/v1/messages", content=json.dumps(body))
+    first, second = (json.loads(r.content)["messages"] for r in provider.requests)
+    assert second[:2] == first
+    assert second[2:] == body["messages"][2:]
+
+
 def test_unreachable_upstream_returns_502():
     def fail(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("boom", request=request)
