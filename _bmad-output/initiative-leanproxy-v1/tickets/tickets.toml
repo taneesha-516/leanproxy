@@ -30,7 +30,7 @@ title = "Smart cuts"
 description = "The cache marker and the lossy methods 7 to 9 work, and hidden text can be recovered with the show command."
 covers = ["CAP-1", "CAP-7"]
 okrs = ["OKR-1", "OKR-3"]
-after = [{ epic = 3, needs = "the benchmark to check that lossy cuts break nothing" }]
+after = [{ epic = 2, needs = "token counts, method switches and the command line" }, { epic = 3, needs = "the benchmark to check that lossy cuts break nothing" }]
 
 [[epic]]
 id = 5
@@ -47,7 +47,7 @@ slug = "epic-wrapper-savings-view"
 title = "Wrapper and savings view"
 description = "leanproxy wrap starts an agent with the proxy, and savings show under the command line and on a local dashboard."
 covers = ["CAP-5", "CAP-6"]
-after = [{ epic = 2, needs = "real /stats numbers" }]
+after = [{ epic = 2, needs = "real /stats numbers" }, { epic = 3, needs = "the price list from the benchmark runner" }]
 
 [[epic]]
 id = 7
@@ -56,4 +56,4 @@ title = "Release"
 description = "Version 1.0 is published with measured numbers, published tasks and a where-we-lose section."
 covers = ["CAP-8"]
 okrs = ["OKR-2"]
-after = [{ epic = 3, needs = "the benchmark runner and tasks" }, { epic = 4, needs = "final cut methods" }, { epic = 5, needs = "final routing behaviour" }, { epic = 6, needs = "wrapper and savings view" }]
+after = [{ epic = 2, needs = "all request formats and the command line" }, { epic = 3, needs = "the benchmark runner and tasks" }, { epic = 4, needs = "final cut methods" }, { epic = 5, needs = "final routing behaviour" }, { epic = 6, needs = "wrapper and savings view" }]

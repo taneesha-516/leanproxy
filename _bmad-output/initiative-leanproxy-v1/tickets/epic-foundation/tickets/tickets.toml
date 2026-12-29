@@ -1,0 +1,18 @@
+# Table order is build order. `id` is permanent. `owner` is a note for people and their agents;
+# tickets.py ignores it. Progress lives in each story's plan file.
+
+[[entry]]
+id = 7
+type = "story"
+slug = "foundation-checks"
+title = "Claude Desktop has an answer and the base is confirmed"
+owner = "Dev A (taneesha-516)"
+description = "We know if Claude Desktop can use the proxy, and that the published package starts and passes on a real request."
+verify = "Read the written yes or no for Claude Desktop, then run `uvx leanproxy` and get one real reply through it."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04"]
+okrs = []
+invariants = ["INV-3", "INV-4", "INV-7"]
+after = []
+hitl = true
+risk = "low"
+refine = true

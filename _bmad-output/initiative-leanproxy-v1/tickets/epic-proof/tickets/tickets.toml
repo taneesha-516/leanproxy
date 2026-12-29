@@ -1,0 +1,130 @@
+# Table order is build order. `id` is permanent. `owner` is a note for people and their agents;
+# tickets.py ignores it. Progress lives in each story's plan file.
+
+[[entry]]
+id = 1
+type = "story"
+slug = "benchmark-tasks"
+title = "20 benchmark tasks with automatic checks"
+owner = "Dev B (Lilakhiz)"
+description = "There are 20 small coding tasks, each with a check that decides pass or fail by itself. A person tries 5 of them by hand and confirms the check judged correctly."
+verify = "A person does 5 tasks by hand, at least one of each kind, and agrees with the check's answer every time."
+covers = ["E03-REQ-01", "E03-REQ-02", "E03-REQ-03", "E03-REQ-04", "E03-REQ-05", "E03-REQ-06"]
+okrs = ["OKR-3"]
+invariants = ["INV-3"]
+after = []
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+slug = "rival-setups"
+title = "Headroom and TokenLean run on our machines"
+owner = "Dev A (taneesha-516)"
+description = "Headroom and TokenLean both run locally, with their versions written down and model switching off. A person starts them with their own API key."
+verify = "The other developer follows the written steps and gets one real reply through each rival, or reads why it is not compared."
+covers = ["E03-REQ-07", "E03-REQ-08", "E03-REQ-09", "E03-REQ-10"]
+okrs = ["OKR-2"]
+invariants = ["INV-3"]
+after = ["2.1"]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+slug = "benchmark-runner"
+title = "One command runs a task and records the result"
+owner = "Dev B (Lilakhiz)"
+description = "One command runs an AI agent on a task through a chosen setup, then saves tokens, cost, pass or fail, and time. It refuses to run without a spending limit; a person supplies the API key and the limit."
+verify = "With a small limit set, run one task with no proxy and once through leanproxy; both save a full result. Remove the limit and the command refuses to start."
+covers = ["E03-REQ-11", "E03-REQ-12", "E03-REQ-13", "E03-REQ-14", "E03-REQ-15", "E03-REQ-16", "E03-REQ-17", "E03-REQ-18", "E03-REQ-19", "E03-REQ-20", "E03-REQ-21"]
+okrs = ["OKR-2", "OKR-3"]
+invariants = ["INV-3"]
+after = [1, "2.1"]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+slug = "added-delay"
+title = "/stats shows the delay the proxy adds"
+owner = "Dev A (taneesha-516)"
+description = "`/stats` shows how much time the proxy adds to a request, so we know that it does not slow the agent down."
+verify = "Send 100 large saved requests through the proxy; `/stats` shows a delay under 100 ms for 95 of them."
+covers = ["E03-REQ-22", "E03-REQ-23", "E03-REQ-24", "E03-REQ-25"]
+okrs = ["OKR-4"]
+invariants = ["INV-3"]
+after = ["2.1"]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+slug = "trial-run"
+title = "Trial of 5 tasks and the price of the full run"
+owner = "Dev B (Lilakhiz)"
+description = "A small trial runs 5 tasks on every setup and gives a price for the full run. Both people agree the trial's spending limit first, then say yes or no to the full price."
+verify = "Both developers read the trial table and the full price, and write their yes or no in the pull request."
+covers = ["E03-REQ-26", "E03-REQ-27", "E03-REQ-28", "E03-REQ-29", "E03-REQ-30"]
+okrs = ["OKR-2", "OKR-3"]
+invariants = ["INV-3"]
+after = [2, 3]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+slug = "full-comparison"
+title = "The full comparison and its report"
+owner = "Dev B (Lilakhiz)"
+description = "All 20 tasks run 3 times on every setup, and one report shows cost, passes and delay. It names the two biggest leftovers of wasted tokens."
+verify = "Both developers read the report and find the same totals when they run the report command on the saved runs."
+covers = ["E03-REQ-31", "E03-REQ-32", "E03-REQ-33", "E03-REQ-34", "E03-REQ-35", "E03-REQ-36", "E03-REQ-37"]
+okrs = ["OKR-2", "OKR-3", "OKR-4"]
+invariants = ["INV-3"]
+after = [4, 5]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+slug = "keep-or-off"
+title = "Every shrinking method gets a keep or off decision"
+owner = "Dev B (Lilakhiz)"
+description = "The benchmark runs with one method switched off at a time, so we see what each method is worth. Each method then stays on or goes off, in writing."
+verify = "Read one table: every method has its saving, its passes, and the word keep or off."
+covers = ["E03-REQ-38", "E03-REQ-39", "E03-REQ-40", "E03-REQ-41", "E03-REQ-42", "E03-REQ-43"]
+okrs = ["OKR-2", "OKR-3"]
+invariants = ["INV-3"]
+after = [6, "2.6"]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 8
+type = "story"
+slug = "fix-top-problem"
+title = "The biggest problem the benchmark found is fixed"
+owner = "Dev A (taneesha-516)"
+description = "Dev A fixes the largest delay or bug that the full comparison showed, and the same tasks prove it is gone."
+verify = "Read the before and after numbers of the same tasks in the pull request."
+covers = ["E03-REQ-44", "E03-REQ-45", "E03-REQ-46"]
+okrs = ["OKR-4"]
+invariants = ["INV-3"]
+after = [6]
+hitl = false
+risk = "medium"
+refine = true
