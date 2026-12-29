@@ -40,6 +40,20 @@ ruff check . && ruff format --check . && mypy && pytest && python benchmarks/run
 - Transforms must be pure functions; only `new_optimiser` remembers, and only within one
   request. `tests/test_cache_safety.py` guards this.
 
+## Benchmark tasks
+
+20 small coding tasks on [TinyDB](https://github.com/msiemens/tinydb), each with an automatic
+check. To try one by hand:
+
+```bash
+python benchmarks/tasks.py list
+python benchmarks/tasks.py prepare bug-not-query ../try-1   # prints what to do
+python benchmarks/tasks.py check bug-not-query ../try-1     # PASS or FAIL
+```
+
+The solutions are in `benchmarks/task_list.py`: do not read it first, and never show it to an
+agent. A check runs the code it is given, so only check code you trust.
+
 ## Current limits (v0)
 
 - Only tool results in `/v1/messages` and `/v1/chat/completions` are rewritten. Other paths,
