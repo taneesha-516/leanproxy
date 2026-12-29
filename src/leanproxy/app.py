@@ -11,13 +11,18 @@ import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from leanproxy.adapters import rewrite_anthropic, rewrite_openai
+from leanproxy.adapters import rewrite_anthropic, rewrite_openai, rewrite_responses
 from leanproxy.transforms import METHODS, new_optimiser
 from leanproxy.usage import UsageReader
 
 DROP_REQUEST = {"host", "content-length", "connection", "accept-encoding", "x-leanproxy"}
 DROP_RESPONSE = {"content-length", "connection", "transfer-encoding", "keep-alive"}
-REWRITERS = {"v1/messages": rewrite_anthropic, "v1/chat/completions": rewrite_openai}
+REWRITERS = {
+    "v1/messages": rewrite_anthropic,
+    "v1/chat/completions": rewrite_openai,
+    "v1/responses": rewrite_responses,
+}
+FREE = {"v1/messages/count_tokens", "v1/responses/input_tokens"}  # these only count tokens
 USAGE_FIELDS = ("input_new", "cache_read", "cache_write_5m", "cache_write_1h", "output")
 
 
@@ -129,8 +134,7 @@ def create_app(config: Config | None = None, client: httpx.AsyncClient | None = 
             message = f"leanproxy could not reach upstream: {type(error).__name__}"
             return JSONResponse({"error": {"message": message}}, status_code=502)
 
-        # Counting tokens is free, so that reply has none to add up.
-        billed = request.method == "POST" and path != "v1/messages/count_tokens"
+        billed = request.method == "POST" and path not in FREE
         reader = UsageReader("event-stream" in upstream.headers.get("content-type", ""))
 
         async def relay() -> AsyncIterator[bytes]:
