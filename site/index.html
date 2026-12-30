@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>leanproxy: send your AI less, keep what matters</title>
+  <meta name="description" content="leanproxy runs on your computer, between your coding agent and the AI. It shrinks tool output before it is sent and keeps your prompt cache working.">
+  <meta name="theme-color" content="#151619">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23151619' d='M0 0h16v16H0z'/><circle cx='8' cy='6.5' r='4.5' fill='%23ff9a2e'/><path fill='%23d9d4c8' d='M6 12h4v1H6zM6.5 14h3v1h-3z'/></svg>">
+  <link rel="stylesheet" href="/src/style.css">
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#install">Skip to install</a>
+  <canvas id="world" aria-hidden="true"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+
+  <header class="bar">
+    <a class="mark" href="#top">leanproxy</a>
+  </header>
+
+  <nav id="rail" aria-label="Chapters">
+    <a href="#top">Start</a>
+    <a href="#prompt">The prompt</a>
+    <a href="#server">The server</a>
+    <a href="#engine">The engines</a>
+    <a href="#layers">The layers</a>
+    <a href="#ai">The AI</a>
+    <a href="#plan">The plan</a>
+  </nav>
+
+  <aside id="meter" aria-hidden="true">
+    <span>Tool output in this sample</span>
+    <strong><b id="count">6,762</b> characters</strong>
+    <div id="strata"></div>
+  </aside>
+
+  <main id="top">
+    <section class="step hero" data-step>
+      <div class="copy">
+        <p class="lede">Stop paying your AI to read junk. leanproxy strips it out before it is sent.</p>
+        <p>It runs on your own computer. Your code and your words stay exactly as they are.</p>
+        <button class="copyline" data-copy="pip install leanproxy"><code>pip install leanproxy</code><span>Copy</span></button>
+      </div>
+      <h1 class="wordmark">leanproxy</h1>
+    </section>
+
+    <section class="step" id="prompt" data-step>
+      <div class="copy">
+        <h2>You ask for one small thing.</h2>
+        <blockquote>Fix the failing invoice test.</blockquote>
+        <p>Think of your prompt as a light bulb. This glowing wire is your question, and it is all the bulb needs to shine.</p>
+      </div>
+    </section>
+
+    <section class="step" data-step>
+      <div class="copy">
+        <h2>Your agent goes to look.</h2>
+        <p>It calls an API, installs a package, searches your code and reads a file. Every result is packed in around your question.</p>
+        <p>The wire is still the useful part. The machinery is waste: blank space, progress bars, the same line forty times.</p>
+      </div>
+    </section>
+
+    <section class="step" data-step>
+      <div class="copy">
+        <h2>Then it sends the whole machine again.</h2>
+        <p>The AI does not remember the last step, so the agent sends everything each time. Ten steps means the same waste goes out ten times.</p>
+        <p>You pay for it on every trip.</p>
+      </div>
+    </section>
+
+    <section class="step" id="server" data-step>
+      <div class="copy">
+        <h2>It reaches leanproxy.</h2>
+        <p>This server is a program on your own computer. Nothing goes through a machine of ours, and your API key is passed on without being saved.</p>
+      </div>
+    </section>
+
+    <section class="step engines" id="engine" data-step>
+      <div class="copy">
+        <p class="tag">Coming next: model routing</p>
+        <h2>Each engine is an AI model.</h2>
+        <p>Not every step needs the biggest one. Pick one and send the prompt through it.</p>
+      </div>
+      <fieldset id="picker">
+        <legend class="sr">Choose an AI model</legend>
+        <label><input type="radio" name="engine" value="v2"><b>V2</b><span>Small AI model</span><small>Simple: list the test files</small></label>
+        <label><input type="radio" name="engine" value="v4" checked><b>V4</b><span>Medium AI model</span><small>Medium: fix one failing test</small></label>
+        <label><input type="radio" name="engine" value="v8"><b>V8</b><span>Large AI model</span><small>Complex: plan a big refactor</small></label>
+      </fieldset>
+    </section>
+
+    <section class="step" data-step>
+      <div class="copy" id="picked" aria-live="polite">
+        <h2>The medium model takes it.</h2>
+        <p>A normal fix needs an AI model that can think, but not the most expensive one.</p>
+      </div>
+      <div class="copy after">
+        <p>Changing models has a price: the new one has to read the whole conversation again. So leanproxy will switch only when the saving is bigger than that price.</p>
+        <p class="fine">The rule is written and tested, but not connected yet. It will stay off until you name your models. V2, V4 and V8 are our names for a small, a medium and a large AI model.</p>
+      </div>
+    </section>
+
+    <section class="step tall" id="layers" data-step>
+      <div class="copy">
+        <h2>Open it up.</h2>
+        <p>Nine layers, nine ways to send less. Your bulb falls through all of them. Five are built, and each one rips a machine out of the glass. Four are still drawings.</p>
+        <p class="key"><i class="solid"></i> Built <i class="pen"></i> Coming</p>
+      </div>
+    </section>
+
+    <section class="step method" data-step style="--c:var(--red)">
+      <div class="copy">
+        <h2>Tidy JSON</h2>
+        <p>Data often arrives spaced out for people to read. The AI reads it just as well without the gaps.</p>
+        <pre class="was">{
+    "id": 7,
+    "status": "open"
+}</pre>
+        <pre class="now">{"id":7,"status":"open"}</pre>
+      </div>
+    </section>
+
+    <section class="step method" data-step style="--c:var(--blue)">
+      <div class="copy">
+        <h2>Remove noise</h2>
+        <p>A progress bar redraws itself a hundred times. Only the last one matters. Colour codes go too.</p>
+        <pre class="was">downloading 0%
+downloading 2%
+downloading 4% …</pre>
+        <pre class="now">downloading 100%</pre>
+      </div>
+    </section>
+
+    <section class="step method" data-step style="--c:var(--green)">
+      <div class="copy">
+        <h2>Collapse repeats</h2>
+        <p>When a line repeats, leanproxy sends it once and says how often it came back.</p>
+        <pre class="was">ECONNREFUSED, retrying in 1s
+ECONNREFUSED, retrying in 1s
+ECONNREFUSED, retrying in 1s …</pre>
+        <pre class="now">ECONNREFUSED, retrying in 1s
+[previous line repeated 39 more times]</pre>
+      </div>
+    </section>
+
+    <section class="step method" data-step style="--c:var(--pink)">
+      <div class="copy">
+        <h2>Group paths</h2>
+        <p>Search results print the same file path on every line. leanproxy writes it once.</p>
+        <pre class="was">src/billing/render.py:10: total = …
+src/billing/render.py:11: total = …</pre>
+        <pre class="now">src/billing/render.py:
+10: total = …
+11: total = …</pre>
+        <p class="fine">Built. Ships in the next release.</p>
+      </div>
+    </section>
+
+    <section class="step method" data-step style="--c:var(--lime)">
+      <div class="copy">
+        <h2>Point to duplicates</h2>
+        <p>If the agent gets the same long answer twice, the second one becomes a short note that points to the first.</p>
+        <pre class="was">[ the same 14 records, again ]</pre>
+        <pre class="now">[same text as the earlier tool output
+starting '[{"id":0…' and ending '…}]']</pre>
+        <p class="fine">Built. Ships in the next release.</p>
+      </div>
+    </section>
+
+    <section class="step tall" data-step>
+      <div class="copy">
+        <h2>Four more, still on paper.</h2>
+        <dl>
+          <dt>Cache marker</dt><dd>Asks the AI provider for its repeat discount when your app forgot to.</dd>
+          <dt>Test focus</dt><dd>Keeps the failures and the summary. Folds away the tests that passed.</dd>
+          <dt>Trace trim</dt><dd>Keeps your own code in an error. Folds away the library lines.</dd>
+          <dt>Long-log cut</dt><dd>Keeps the start, the end and every line that looks like trouble.</dd>
+        </dl>
+        <p class="fine">The last three hide text, so a full copy is saved on your computer first. They stay off until tests show they break nothing.</p>
+      </div>
+    </section>
+
+    <section class="step" data-step>
+      <div class="copy">
+        <h2>Only the filament is left.</h2>
+        <p class="sum"><s>6,762</s> 2,037 <span>characters</span></p>
+        <p>Text that was already sent is never changed later. That keeps your prompt cache working, which is the discount AI providers give for text they have seen before.</p>
+        <p class="fine">Measured with our own code on a sample made to show all five methods. Ordinary code does not shrink, and your results will differ.</p>
+      </div>
+    </section>
+
+    <section class="step arrive" id="ai" data-step>
+      <div class="copy">
+        <h2>And the AI gets the point.</h2>
+        <p>Your question arrives with everything it needs and none of the machinery.</p>
+      </div>
+    </section>
+
+    <section class="next" id="plan">
+      <h2>We want to beat every other proxy. In public.</h2>
+      <p class="lede">We have not run that race yet, so there is no winner's number here. This is how we will run it.</p>
+      <ul class="race">
+        <li><b>20</b> real coding tasks, each with an automatic pass or fail.</li>
+        <li><b>3</b> rounds for every tool: no proxy, leanproxy, Headroom and TokenLean.</li>
+        <li><b>0</b> hidden results. We publish the tasks we lose too.</li>
+      </ul>
+      <h3>Also on the drawing board</h3>
+      <ul class="plans">
+        <li><b>Model routing</b> Easy steps go to a cheaper model you choose.</li>
+        <li><b>A dashboard</b> See the money you spent and saved, on your own computer.</li>
+        <li><b>Get the full text back</b> One command shows anything leanproxy folded away.</li>
+        <li><b>Teams</b> One shared setup for everyone you work with.</li>
+      </ul>
+    </section>
+
+    <section class="install" id="install">
+      <h2>Install leanproxy</h2>
+      <div class="os">
+        <article>
+          <h3>Windows</h3>
+          <button class="copyline big" data-copy="py -m pip install leanproxy"><code>py -m pip install leanproxy</code><span>Copy</span></button>
+          <p>Start it</p>
+          <button class="copyline" data-copy="py -m leanproxy"><code>py -m leanproxy</code><span>Copy</span></button>
+          <p>In a second PowerShell window, connect Claude Code</p>
+          <button class="copyline" data-copy='$env:ANTHROPIC_BASE_URL="http://127.0.0.1:8787"'><code>$env:ANTHROPIC_BASE_URL="http://127.0.0.1:8787"</code><span>Copy</span></button>
+        </article>
+        <article>
+          <h3>Linux</h3>
+          <button class="copyline big" data-copy="pipx install leanproxy"><code>pipx install leanproxy</code><span>Copy</span></button>
+          <p>Start it</p>
+          <button class="copyline" data-copy="leanproxy"><code>leanproxy</code><span>Copy</span></button>
+          <p>In a second terminal, connect Claude Code</p>
+          <button class="copyline" data-copy="export ANTHROPIC_BASE_URL=http://127.0.0.1:8787"><code>export ANTHROPIC_BASE_URL=http://127.0.0.1:8787</code><span>Copy</span></button>
+        </article>
+      </div>
+      <p class="fine">Needs Python 3.11 or newer. Then start your agent in that second window. For OpenAI apps, set <code>OPENAI_BASE_URL</code> to <code>http://127.0.0.1:8787/v1</code>.</p>
+      <p class="sr" role="status" id="said"></p>
+    </section>
+  </main>
+</body>
+</html>
