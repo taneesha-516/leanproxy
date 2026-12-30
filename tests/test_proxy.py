@@ -183,3 +183,60 @@ def test_unknown_method_name_stops_the_start(monkeypatch):
     monkeypatch.setattr("uvicorn.run", lambda *_, **__: pytest.fail("the proxy started"))
     with pytest.raises(SystemExit, match="pathz.*json, noise, repeats, duplicate, paths"):
         main()
+
+
+FAKE_KEY = "sk-fake-key-in-a-tool-result"
+TEST_RUN = [f"tests/a.py::test_{i} PASSED" for i in range(30)]
+TEST_RUN += [f"FAILED {FAKE_KEY}", "== 1 failed, 30 passed in 1s =="]
+
+
+def send_test_run(provider, monkeypatch, home, tool="Bash") -> str:
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    upstream = httpx.AsyncClient(transport=httpx.MockTransport(provider))
+    body = anthropic_body(tool)
+    body["messages"][1]["content"][0]["content"] = "\n".join(TEST_RUN)
+    with TestClient(create_app(Config("http://anthropic.test"), upstream)) as test_client:
+        test_client.post("/v1/messages", json=body)
+    return sent_result(provider)
+
+
+def test_hidden_lines_are_saved_first_and_never_logged(
+    provider, monkeypatch, tmp_path, caplog, capfd
+):
+    caplog.set_level(0)
+    monkeypatch.setenv("LEAN_ENABLE_METHODS", "tests")
+    sent = send_test_run(provider, monkeypatch, tmp_path)
+    assert "PASSED" not in sent and FAKE_KEY in sent
+    [copy] = (tmp_path / ".leanproxy/store").iterdir()
+    assert f"leanproxy show {copy.name}]" in sent
+    assert copy.read_text() == "\n".join(TEST_RUN)
+    assert FAKE_KEY not in caplog.text + "".join(capfd.readouterr())
+
+
+@pytest.mark.parametrize(
+    ("settings", "tool"),
+    [({}, "Bash"), ({"tests": "1", "LEAN_DOCKER": "1"}, "Bash"), ({"tests": "1"}, "Read")],
+)
+def test_nothing_is_hidden_by_default_in_docker_or_in_a_file(
+    provider, monkeypatch, tmp_path, settings, tool
+):
+    if "tests" in settings:
+        monkeypatch.setenv("LEAN_ENABLE_METHODS", "tests")
+    if "LEAN_DOCKER" in settings:
+        monkeypatch.setenv("LEAN_DOCKER", "1")
+    assert send_test_run(provider, monkeypatch, tmp_path, tool) == "\n".join(TEST_RUN)
+    if tool == "Bash":
+        assert not (tmp_path / ".leanproxy").exists()
+
+
+def test_the_full_text_is_sent_if_it_cannot_be_saved(provider, monkeypatch, tmp_path):
+    (tmp_path / ".leanproxy").write_text("a file is in the way")
+    monkeypatch.setenv("LEAN_ENABLE_METHODS", "tests,logs,traces")
+    assert send_test_run(provider, monkeypatch, tmp_path) == "\n".join(TEST_RUN)
+
+
+def test_an_unknown_hiding_method_stops_the_start(monkeypatch):
+    monkeypatch.setenv("LEAN_ENABLE_METHODS", "tests,log")
+    with pytest.raises(SystemExit, match="LEAN_ENABLE_METHODS has unknown names: log"):
+        Config()

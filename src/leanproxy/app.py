@@ -2,16 +2,19 @@
 
 import json
 import os
-from collections.abc import AsyncIterator, Collection
+from collections.abc import AsyncIterator, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import httpx
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from leanproxy.adapters import rewrite_anthropic, rewrite_openai
+from leanproxy.hiding import HIDERS, hide
+from leanproxy.store import Store
 from leanproxy.transforms import METHODS, new_optimiser
 from leanproxy.usage import UsageReader
 
@@ -26,15 +29,24 @@ def _skip_tools_from_env() -> frozenset[str]:
     return frozenset(name.strip() for name in raw.split(",") if name.strip())
 
 
-def _disabled_methods_from_env() -> frozenset[str]:
-    names = {name.strip() for name in os.getenv("LEAN_DISABLE_METHODS", "").split(",")} - {""}
-    if unknown := sorted(names - set(METHODS)):
+def _methods_from_env(variable: str, valid: Collection[str]) -> frozenset[str]:
+    names = {name.strip() for name in os.getenv(variable, "").split(",")} - {""}
+    if unknown := sorted(names - set(valid)):
         # Stop here: a typo that is quietly ignored would spoil a benchmark run.
         raise SystemExit(
-            f"LEAN_DISABLE_METHODS has unknown names: {', '.join(unknown)}. "
-            f"Valid names: {', '.join(METHODS)}"
+            f"{variable} has unknown names: {', '.join(unknown)}. Valid names: {', '.join(valid)}"
         )
     return frozenset(names)
+
+
+def _disabled_methods_from_env() -> frozenset[str]:
+    return _methods_from_env("LEAN_DISABLE_METHODS", METHODS)
+
+
+def _hiding_methods_from_env() -> frozenset[str]:
+    names = _methods_from_env("LEAN_ENABLE_METHODS", HIDERS)
+    # In a container the agent cannot reach the saved copies, so nothing may be hidden.
+    return frozenset() if os.getenv("LEAN_DOCKER") else names
 
 
 @dataclass
@@ -48,9 +60,27 @@ class Config:
     enabled: bool = field(default_factory=lambda: os.getenv("LEAN_ENABLED", "1") != "0")
     skip_tools: Collection[str] = field(default_factory=_skip_tools_from_env)
     disabled_methods: Collection[str] = field(default_factory=_disabled_methods_from_env)
+    hiding_methods: Collection[str] = field(default_factory=_hiding_methods_from_env)
 
 
-def _shrink(raw: bytes, path: str, config: Config, stats: dict[str, int]) -> bytes:
+def _new_shortener(config: Config) -> Callable[[str], str]:
+    """Hide lines, but only from a text whose full copy is saved."""
+    if not config.hiding_methods:
+        return lambda text: text
+    store = Store()
+
+    # ponytail: the adapters show file reads to the optimiser too, so a file that looks like a log
+    # gets a copy although it is sent in full. The copy is private and gone after 24 hours.
+    def shorten(text: str) -> str:
+        short = hide(text, config.hiding_methods)
+        return short if len(short) < len(text) and store.save(text) else text
+
+    return shorten
+
+
+def _shrink(
+    raw: bytes, path: str, config: Config, stats: dict[str, int], shorten: Callable[[str], str]
+) -> bytes:
     """Return a smaller request body, or the original bytes if anything is unexpected."""
     rewrite = REWRITERS.get(path)
     if rewrite is None:
@@ -59,7 +89,8 @@ def _shrink(raw: bytes, path: str, config: Config, stats: dict[str, int]) -> byt
         body: Any = json.loads(raw)
         if not isinstance(body, dict):
             return raw
-        savings = rewrite(body, new_optimiser(body, config.disabled_methods), config.skip_tools)
+        optimiser = new_optimiser(body, config.disabled_methods, shorten)
+        savings = rewrite(body, optimiser, config.skip_tools)
         if savings.chars_after >= savings.chars_before:
             return raw
         encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
@@ -82,6 +113,7 @@ def _count(reader: UsageReader, stats: dict[str, int]) -> None:
 def create_app(config: Config | None = None, client: httpx.AsyncClient | None = None) -> FastAPI:
     config = config or Config()
     http = client or httpx.AsyncClient(timeout=httpx.Timeout(600, connect=10))
+    shorten = _new_shortener(config)
     stats = {"requests": 0, "tool_chars_before": 0, "tool_chars_after": 0}
     stats |= dict.fromkeys((*USAGE_FIELDS, "usage_unknown"), 0)
 
@@ -102,6 +134,10 @@ def create_app(config: Config | None = None, client: httpx.AsyncClient | None = 
         # Rough estimate only. The token counts in `stats` are the provider's own numbers.
         return {**stats, "estimated_tokens_saved": saved // 4}
 
+    @app.get("/dashboard")
+    async def dashboard() -> FileResponse:
+        return FileResponse(Path(__file__).with_name("dashboard.html"))
+
     @app.api_route("/v1/{rest:path}", methods=["GET", "POST", "DELETE"])
     async def proxy(rest: str, request: Request) -> Response:
         path = f"v1/{rest}"
@@ -112,7 +148,7 @@ def create_app(config: Config | None = None, client: httpx.AsyncClient | None = 
         stats["requests"] += 1
         opted_out = request.headers.get("x-leanproxy", "").lower() == "off"
         if request.method == "POST" and config.enabled and not opted_out:
-            body = _shrink(body, path, config, stats)
+            body = _shrink(body, path, config, stats, shorten)
 
         headers = [(k, v) for k, v in request.headers.items() if k not in DROP_REQUEST]
         headers.append(("accept-encoding", "identity"))
