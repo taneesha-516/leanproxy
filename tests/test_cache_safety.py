@@ -6,6 +6,7 @@ import json
 import pytest
 
 from leanproxy.adapters import rewrite_anthropic, rewrite_openai, rewrite_responses
+from leanproxy.hiding import HIDERS, hide
 from leanproxy.transforms import METHODS, new_optimiser
 
 NOISY = "\n".join(["retrying connection to database"] * 30)
@@ -15,6 +16,9 @@ HITS = "\n".join(f"src/app.py:{i}:value_{i} = {i}" for i in range(20))
 LOG_TWIN = LOG.replace("module_30", "module_XX")  # same first and last line, other content
 OUTPUTS = [NOISY, PRETTY, NOISY, "short", LOG, LOG, "short", LOG_TWIN, LOG, LOG_TWIN, LOG, PRETTY]
 OUTPUTS += [HITS, f"{HITS}\nsrc/b.py:1:x", HITS]
+TESTS = "\n".join([f"tests/a.py::test_{i} PASSED" for i in range(30)] + ["== 30 passed in 1s =="])
+SERVER = "\n".join(f"INFO request {i} done" for i in range(90))
+OUTPUTS += [TESTS, SERVER, TESTS, TESTS + "\n", SERVER]
 
 
 def anthropic_turn(n: int, output: str) -> list[dict]:
@@ -37,13 +41,13 @@ def responses_turn(n: int, output: str) -> list[dict]:
     return [call, {"type": "function_call_output", "call_id": f"r{n}", "output": parts}]
 
 
-def check_prefix_stable(rewrite, make_turn, disabled=(), key="messages", **extra):
+def check_prefix_stable(rewrite, make_turn, disabled=(), shorten=str, key="messages", **extra):
     history: list[dict] = [{"role": "user", "content": "debug this"}]
     previous: list[dict] = []
     for n, output in enumerate(OUTPUTS):
         history += make_turn(n, output)
         body = {key: copy.deepcopy(history), **extra}
-        rewrite(body, new_optimiser(body, disabled), ())
+        rewrite(body, new_optimiser(body, disabled, shorten), ())
         sent = body[key]
         assert json.dumps(sent[: len(previous)]) == json.dumps(previous)
         previous = sent
@@ -77,3 +81,11 @@ def test_prefix_is_stable_when_the_provider_drops_results(edit):
 @pytest.mark.parametrize("method", METHODS)
 def test_prefix_is_stable_with_a_method_off(method):
     check_prefix_stable(rewrite_anthropic, anthropic_turn, disabled={method})
+
+
+@pytest.mark.parametrize(
+    ("rewrite", "make_turn"), [(rewrite_anthropic, anthropic_turn), (rewrite_openai, openai_turn)]
+)
+def test_prefix_is_stable_with_hidden_lines(rewrite, make_turn):
+    sent = json.dumps(check_prefix_stable(rewrite, make_turn, shorten=lambda x: hide(x, HIDERS)))
+    assert "[leanproxy hid 30 lines" in sent and "[leanproxy hid 50 lines" in sent

@@ -22,6 +22,12 @@ export OPENAI_BASE_URL=http://127.0.0.1:8787/v1
 `cache_read`, `cache_write_5m`, `cache_write_1h` and `output`. No token is counted twice.
 `usage_unknown` is the number of replies without readable counts. That includes errors, and streamed
 OpenAI replies unless your app sets `stream_options: {"include_usage": true}`.
+
+Open `http://127.0.0.1:8787/dashboard` in a browser to see the money spent and saved: it says
+"unknown" until `/stats` has `spent_usd` and `saved_usd_estimate`. Each new request plays through the
+light bulb, the press and the engine. Before the first request the page plays a demo with made-up
+numbers, and says so.
+
 Send `x-leanproxy: off` to bypass one request.
 
 | Variable | Default | Meaning |
@@ -31,7 +37,27 @@ Send `x-leanproxy: off` to bypass one request.
 | `LEAN_ENABLED` | `1` | `0` forwards everything unchanged |
 | `LEAN_SKIP_TOOLS` | `Read,read_file,view` | Tools whose results must stay exact |
 | `LEAN_DISABLE_METHODS` | empty | Shrinking methods to switch off, e.g. `json,paths`. Names: `json`, `noise`, `repeats`, `duplicate`, `paths` |
+| `LEAN_ENABLE_METHODS` | empty | Hiding methods to switch on. Names: `tests`, `logs`, `traces`. See "Hiding methods" |
 | `LEAN_HOST`, `LEAN_PORT` | `127.0.0.1`, `8787` | Listen address |
+
+## Hiding methods
+
+These are **off by default**, until paid benchmark runs show that they save money and break no task.
+Do not use them yet: `leanproxy show`, which gives the agent the full text back, is story 4.3.
+
+| Name | Hides | Always keeps |
+| --- | --- | --- |
+| `tests` | passing tests, if there is a summary | every failure, warning and the summary |
+| `logs` | routine log lines | the first and last 20 lines, every line that looks like trouble |
+| `traces` | library frames in Python and JavaScript traces | the message and your own code |
+
+One note stands where the first hidden line was: `[leanproxy hid 60 lines; full text: leanproxy show
+284c75c9e2b15a36]`. If fewer than 10 lines can go, or the output is unclear, nothing is hidden.
+
+The full text is saved first, in `~/.leanproxy/store`, readable by your user only. It is deleted 24
+hours after it was last sent, the next time leanproxy runs. Tool output can hold secrets, so treat
+that folder as private. If a copy cannot be saved, the full text is sent. In Docker these methods
+stay off, because the agent cannot reach the copies.
 
 ## Develop
 
@@ -43,6 +69,62 @@ ruff check . && ruff format --check . && mypy && pytest && python benchmarks/run
 - Protect `main` in GitHub settings: require a pull request and the `check` and `docker` jobs.
 - Transforms must be pure functions; only `new_optimiser` remembers, and only within one
   request. `tests/test_cache_safety.py` guards this.
+
+## Benchmark tasks
+
+20 small coding tasks on [TinyDB](https://github.com/msiemens/tinydb), each with an automatic
+check. To try one by hand:
+
+```bash
+python benchmarks/tasks.py list
+python benchmarks/tasks.py prepare bug-not-query ../try-1   # prints what to do
+python benchmarks/tasks.py check bug-not-query ../try-1     # PASS or FAIL
+```
+
+The solutions are in `benchmarks/task_list.py`: do not read it first, and never show it to an
+agent. A check runs the code it is given, so only check code you trust.
+
+## Benchmark runs
+
+**This spends real money.** It needs Claude Code, your key in `ANTHROPIC_API_KEY` and a limit in
+US dollars. Both developers agree the model and the limit first.
+
+```bash
+python benchmarks/bench.py --model <model> --limit 1 --setup no-proxy --setup leanproxy bug-not-query
+python benchmarks/trial.py --model <model> --limit 5 --setup no-proxy --setup leanproxy  # 5 tasks
+python benchmarks/trial.py    # only show the table and the price of the full run, free
+```
+
+Each run is saved in `benchmarks/results.jsonl`. The limit covers all runs in that file. The last
+request can go a little over it, so also set a limit on the provider's website. If a cost is
+unknown, no new run starts until you write the real cost in the file.
+
+For free test runs on NVIDIA, put your key in `NVIDIA_API_KEY` and use `--nvidia` without a limit:
+
+```bash
+python benchmarks/bench.py --nvidia --model qwen/qwen4-35b-a3b --setup no-proxy bug-not-query
+```
+
+These runs show tokens and passes. Their cost is always zero, so they say nothing about cost.
+
+The full comparison runs all 20 tasks 3 times on every setup:
+
+```bash
+python benchmarks/full.py --model <model> --limit <dollars> --setup no-proxy --setup leanproxy
+python benchmarks/full.py --methods --model <model> --limit <dollars>  # one method off at a time
+python benchmarks/full.py --hiding --model <model> --limit <dollars>   # one hiding method on at a time
+python benchmarks/full.py    # only show the report, free
+```
+
+If it stops, run the same command again: saved runs are skipped. Use `--rounds 2` to pay less.
+After a change in leanproxy, add `--since 2027-01-11` to both commands, or old runs count too.
+`--methods` and `--hiding` compare with the `leanproxy` runs of the first command. They run each task
+once, so a small difference can be luck. `--hiding` has to wait for `leanproxy show` (story 4.3), and
+leanproxy must also be installed outside this folder, because the agent cannot see this folder.
+
+To compare another proxy, start it with `http://127.0.0.1:8790` as its provider address, then add
+`--setup name=http://127.0.0.1:<its port>`. The agent can run any command on your computer: this
+is not a sandbox. It may not have pytest.
 
 ## Current limits (v0)
 
@@ -63,5 +145,6 @@ ruff check . && ruff format --check . && mypy && pytest && python benchmarks/run
   by `12:text` lines. Hits whose path contains a space are left as they are.
 - If an agent removes or summarises old turns but keeps later ones, a pointer in a kept turn
   turns back into the full text. That changes a kept turn, which newer Claude models may reject.
+- Every hidden line in one tool result is counted in one note, at the place of the first one.
 - The savings on `/stats` are a characters/4 estimate, not billed tokens.
 - There is no access control. Do not expose the port to a network.

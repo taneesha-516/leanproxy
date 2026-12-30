@@ -11,7 +11,6 @@ it can point back to them. Make a new one for every request.
 import json
 import re
 from collections.abc import Callable, Collection
-from functools import partial
 from typing import Any
 
 # A JSON string (kept) or a run of JSON whitespace (dropped).
@@ -138,13 +137,26 @@ def _provider_may_drop_results(body: dict[str, Any]) -> bool:
     )
 
 
-def new_optimiser(body: dict[str, Any], disabled: Collection[str] = ()) -> Callable[[str], str]:
+def new_optimiser(
+    body: dict[str, Any],
+    disabled: Collection[str] = (),
+    shorten: Callable[[str], str] = lambda text: text,
+) -> Callable[[str], str]:
     """Return `optimise` plus the duplicate pointer, for the tool results of one request.
 
     Call the result on each tool result in order. Each output depends only on that result
     and the ones before it, so adding a turn never changes how earlier turns are sent.
+    `shorten` may hide lines first (`hiding.py`); it returns the text itself if it hides nothing.
     """
-    shrink = partial(optimise, disabled=disabled)
+
+    def shrink(text: str) -> str:
+        lossless = optimise(text, disabled)
+        try:
+            short = shorten(text)
+        except Exception:  # a bug in a method must never stop a request
+            return lossless
+        return lossless if short is text else min(lossless, optimise(short, disabled), key=len)
+
     if "duplicate" in disabled or _provider_may_drop_results(body):
         return shrink
     seen: dict[str, str] = {}  # every earlier result -> the same text without outer whitespace
