@@ -128,21 +128,23 @@ is not a sandbox. It may not have pytest.
 
 ## Current limits (v0)
 
-- Only tool results in `/v1/messages` and `/v1/chat/completions` are rewritten. Other paths,
-  including `/v1/responses`, pass through unchanged.
+- Only tool results in `/v1/messages`, `/v1/chat/completions` and `/v1/responses` are rewritten.
+  Other paths pass through unchanged.
+- In `/v1/responses` only function and custom tool outputs are rewritten, and only if the request
+  names the tool. A request that continues an earlier one with `previous_response_id` often does not.
 - An agent that reads a file through a shell command (`cat config.json`) gets the shrunk text,
   so a later exact-match edit of that file can fail. Add the shell tool to `LEAN_SKIP_TOOLS`
   if you see this.
 - A tool result of 500+ characters that repeats an earlier one in the same request is replaced
   by a pointer: `[same text as the earlier tool output starting '...' and ending '...']`. If
-  that description would fit two different results, the full text is sent. The pointer is off for requests that let the provider delete old results
-  (`context_management` with anything but `clear_thinking`). Switching that setting during a
-  conversation changes how earlier repeats are sent, which costs one cache miss.
+  that description would fit two different results, the full text is sent. The pointer is off for
+  requests that let the provider delete old results (`context_management` with anything but
+  `clear_thinking`, or `truncation: "auto"`). Switching that setting during a conversation changes
+  how earlier repeats are sent, which costs one cache miss.
 - Neighbouring search hits in the same file (`path:12:text`) are sent as one `path:` line followed
   by `12:text` lines. Hits whose path contains a space are left as they are.
 - If an agent removes or summarises old turns but keeps later ones, a pointer in a kept turn
   turns back into the full text. That changes a kept turn, which newer Claude models may reject.
 - Every hidden line in one tool result is counted in one note, at the place of the first one.
 - The savings on `/stats` are a characters/4 estimate, not billed tokens.
-- Replies from `/v1/responses` count as unknown until that format is supported.
 - There is no access control. Do not expose the port to a network.

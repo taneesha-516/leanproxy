@@ -8,6 +8,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
+RESPONSE_END = ("response.completed", "response.incomplete", "response.failed")
 MAX_BUFFER = 16 * 1024 * 1024  # bytes; a larger reply (or line of a stream) counts as unknown
 
 
@@ -71,6 +72,9 @@ class UsageReader:
             kind = event.get("type")  # OpenAI chat chunks have none
             if kind == "message_stop":  # the end of a Claude stream
                 self._finished = True
+            if kind in RESPONSE_END:  # holds the whole reply
+                self._reply = event["response"]
+                self._finished = True
             if kind not in (None, "message_start", "message_delta"):
                 return
             part = event["message"] if kind == "message_start" else event
@@ -93,6 +97,9 @@ def _usage(reply: dict[str, Any]) -> Usage | None:
         hour = (usage.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0
         cached = usage.get("cache_read_input_tokens") or 0
         counts = (usage["input_tokens"], cached, written - hour, hour, usage["output_tokens"])
+    elif str(reply.get("object")).startswith("response"):  # OpenAI: input_tokens includes cached
+        cached = (usage.get("input_tokens_details") or {}).get("cached_tokens") or 0
+        counts = (usage["input_tokens"] - cached, cached, 0, 0, usage["output_tokens"])
     else:  # OpenAI chat: prompt_tokens includes cached tokens
         cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
         counts = (usage["prompt_tokens"] - cached, cached, 0, 0, usage["completion_tokens"])

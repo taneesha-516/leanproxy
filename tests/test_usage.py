@@ -42,6 +42,22 @@ OPENAI_EVENTS = [
     {"model": "gpt-x", "choices": [], "usage": OPENAI_USAGE},
     "[DONE]",
 ]
+RESPONSES = {
+    "object": "response",
+    "model": "gpt-x",
+    "output": [],
+    "usage": {
+        "input_tokens": 210,
+        "input_tokens_details": {"cached_tokens": 200},
+        "output_tokens": 5,
+        "total_tokens": 215,
+    },
+}
+RESPONSES_EVENTS = [
+    {"type": "response.created", "response": {**RESPONSES, "usage": None}},
+    {"type": "response.output_text.delta", "delta": 'é 🎉 "usage"'},
+    {"type": "response.completed", "response": RESPONSES},
+]
 CLAUDE_COUNTS = (10, 200, 30, 40, 5)
 OPENAI_COUNTS = (10, 200, 0, 0, 5)
 FORMATS = {
@@ -49,6 +65,8 @@ FORMATS = {
     "claude stream": ("/v1/messages", sse(*CLAUDE_EVENTS), CLAUDE_COUNTS),
     "openai": ("/v1/chat/completions", json.dumps(OPENAI).encode(), OPENAI_COUNTS),
     "openai stream": ("/v1/chat/completions", sse(*OPENAI_EVENTS), OPENAI_COUNTS),
+    "responses": ("/v1/responses", json.dumps(RESPONSES).encode(), OPENAI_COUNTS),
+    "responses stream": ("/v1/responses", sse(*RESPONSES_EVENTS), OPENAI_COUNTS),
 }
 
 
@@ -66,7 +84,9 @@ UNKNOWN = {
     "negative count": without(CLAUDE_USAGE, input_tokens=-1),
     "hour above total": without(CLAUDE_USAGE, cache_creation_input_tokens=1),
     "extra steps": without(CLAUDE_USAGE, iterations=[{"type": "compaction"}]),
-    "responses format": json.dumps({**CLAUDE, "type": None, "object": "response"}).encode(),
+    "unknown format": json.dumps({**CLAUDE, "type": None}).encode(),
+    "cut-off responses stream": sse(*RESPONSES_EVENTS[:-1]),
+    "failed response": sse({"type": "response.failed", "response": {**RESPONSES, "usage": None}}),
     "cut-off stream": sse(*CLAUDE_EVENTS[:-1]),
     "stream without counts": sse(OPENAI_EVENTS[0], "[DONE]"),
     "broken stream": sse('{"usage": ', *CLAUDE_EVENTS),
@@ -104,7 +124,7 @@ def test_counts_are_added_up_and_the_reply_is_unchanged(name):
         assert counted(client) == (*(2 * n for n in counts), 0)
 
 
-@pytest.mark.parametrize("name", ["claude stream", "openai stream"])
+@pytest.mark.parametrize("name", ["claude stream", "openai stream", "responses stream"])
 @pytest.mark.parametrize("ending", [b"\n", b"\r\n"])
 def test_a_stream_can_be_split_anywhere(name, ending):
     _, reply, counts = FORMATS[name]
@@ -142,6 +162,7 @@ def test_a_huge_reply_is_unknown(monkeypatch):
 def test_requests_that_use_no_tokens_are_not_counted():
     with proxy(b'{"input_tokens": 9}') as client:
         client.post("/v1/messages/count_tokens", json={"messages": []})
+        client.post("/v1/responses/input_tokens", json={"input": []})
         client.get("/v1/models")
         assert counted(client) == (0, 0, 0, 0, 0, 0)
 

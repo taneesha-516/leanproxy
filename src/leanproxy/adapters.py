@@ -20,7 +20,9 @@ class Savings:
     chars_after: int = 0
 
 
-def _rewrite_content(content: Any, transform: Transform, savings: Savings) -> Any:
+def _rewrite_content(
+    content: Any, transform: Transform, savings: Savings, text_type: str = "text"
+) -> Any:
     """Content is either a string or a list of typed parts."""
     if isinstance(content, str):
         new = transform(content)
@@ -31,7 +33,7 @@ def _rewrite_content(content: Any, transform: Transform, savings: Savings) -> An
         return [
             {**part, "text": _rewrite_content(part["text"], transform, savings)}
             if isinstance(part, dict)
-            and part.get("type") == "text"
+            and part.get("type") == text_type
             and isinstance(part.get("text"), str)
             else part
             for part in content
@@ -79,4 +81,26 @@ def rewrite_openai(
                 _rewrite_content(message["content"], transform, Savings())
                 continue
             message["content"] = _rewrite_content(message["content"], transform, savings)
+    return savings
+
+
+def rewrite_responses(
+    body: dict[str, Any], transform: Transform, skip_tools: Collection[str]
+) -> Savings:
+    """Rewrite the function and custom tool outputs of a Responses API request in place."""
+    savings = Savings()
+    names: dict[str, str] = {}
+    for item in _dicts(body.get("input")):
+        kind = item.get("type")
+        if kind in ("function_call", "custom_tool_call"):
+            names[str(item.get("call_id"))] = str(item.get("name"))
+        elif kind in ("function_call_output", "custom_tool_call_output") and "output" in item:
+            # A request that continues an earlier one by id may not name the tool. The result
+            # could then be a file read, so it is treated like one.
+            name = names.get(str(item.get("call_id")))
+            if name is None or name in skip_tools:
+                # Not rewritten, but shown to the transform so its pointers stay unambiguous.
+                _rewrite_content(item["output"], transform, Savings(), "input_text")
+                continue
+            item["output"] = _rewrite_content(item["output"], transform, savings, "input_text")
     return savings

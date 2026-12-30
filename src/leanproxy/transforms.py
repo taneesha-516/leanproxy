@@ -123,6 +123,8 @@ def optimise(text: str, disabled: Collection[str] = ()) -> str:
 
 def _provider_may_drop_results(body: dict[str, Any]) -> bool:
     """True if the provider may delete old results itself, leaving a pointer to nothing."""
+    if body.get("truncation") == "auto":  # Responses API: drops the oldest items when too long
+        return True
     management = body.get("context_management")
     if not management:
         return False

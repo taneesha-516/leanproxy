@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from leanproxy.adapters import rewrite_anthropic, rewrite_openai
+from leanproxy.adapters import rewrite_anthropic, rewrite_openai, rewrite_responses
 from leanproxy.hiding import HIDERS, hide
 from leanproxy.transforms import METHODS, new_optimiser
 
@@ -35,14 +35,20 @@ def openai_turn(n: int, output: str) -> list[dict]:
     ]
 
 
-def check_prefix_stable(rewrite, make_turn, disabled=(), shorten=str, **extra):
+def responses_turn(n: int, output: str) -> list[dict]:
+    call = {"type": "function_call", "call_id": f"r{n}", "name": "bash", "arguments": "{}"}
+    parts = [{"type": "input_text", "text": output}]
+    return [call, {"type": "function_call_output", "call_id": f"r{n}", "output": parts}]
+
+
+def check_prefix_stable(rewrite, make_turn, disabled=(), shorten=str, key="messages", **extra):
     history: list[dict] = [{"role": "user", "content": "debug this"}]
     previous: list[dict] = []
     for n, output in enumerate(OUTPUTS):
         history += make_turn(n, output)
-        body = {"messages": copy.deepcopy(history), **extra}
+        body = {key: copy.deepcopy(history), **extra}
         rewrite(body, new_optimiser(body, disabled, shorten), ())
-        sent = body["messages"]
+        sent = body[key]
         assert json.dumps(sent[: len(previous)]) == json.dumps(previous)
         previous = sent
     return previous
@@ -56,6 +62,13 @@ def test_anthropic_prefix_is_stable():
 def test_openai_prefix_is_stable():
     sent = check_prefix_stable(rewrite_openai, openai_turn)
     assert "[same text as" in json.dumps(sent)
+
+
+@pytest.mark.parametrize("extra", [{}, {"truncation": "auto"}])
+def test_responses_prefix_is_stable(extra):
+    sent = check_prefix_stable(rewrite_responses, responses_turn, key="input", **extra)
+    # The provider may drop old items with truncation, so a pointer could point to nothing.
+    assert ("[same text as" in json.dumps(sent)) is not bool(extra)
 
 
 @pytest.mark.parametrize("edit", ["clear_tool_uses_20250919", "compact_20260112"])
