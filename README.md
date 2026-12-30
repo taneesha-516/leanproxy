@@ -18,10 +18,16 @@ export ANTHROPIC_BASE_URL=http://127.0.0.1:8787
 export OPENAI_BASE_URL=http://127.0.0.1:8787/v1
 ```
 
-`GET /stats` shows estimated savings. Open `http://127.0.0.1:8787/dashboard` in a browser to see the
-money spent and saved: it says "unknown" until `/stats` has `spent_usd` and `saved_usd_estimate`.
-Each new request plays through the light bulb, the press and the engine. Before the first request the
-page plays a demo with made-up numbers, and says so.
+`GET /stats` shows estimated savings and the token counts from the provider's replies: `input_new`,
+`cache_read`, `cache_write_5m`, `cache_write_1h` and `output`. No token is counted twice.
+`usage_unknown` is the number of replies without readable counts. That includes errors, and streamed
+OpenAI replies unless your app sets `stream_options: {"include_usage": true}`.
+
+Open `http://127.0.0.1:8787/dashboard` in a browser to see the money spent and saved: it says
+"unknown" until `/stats` has `spent_usd` and `saved_usd_estimate`. Each new request plays through the
+light bulb, the press and the engine. Before the first request the page plays a demo with made-up
+numbers, and says so.
+
 Send `x-leanproxy: off` to bypass one request.
 
 | Variable | Default | Meaning |
@@ -137,5 +143,6 @@ is not a sandbox. It may not have pytest.
 - If an agent removes or summarises old turns but keeps later ones, a pointer in a kept turn
   turns back into the full text. That changes a kept turn, which newer Claude models may reject.
 - Every hidden line in one tool result is counted in one note, at the place of the first one.
-- Savings on `/stats` are a characters/4 estimate, not billed tokens.
+- The savings on `/stats` are a characters/4 estimate, not billed tokens.
+- Replies from `/v1/responses` count as unknown until that format is supported.
 - There is no access control. Do not expose the port to a network.

@@ -16,10 +16,12 @@ from leanproxy.adapters import rewrite_anthropic, rewrite_openai
 from leanproxy.hiding import HIDERS, hide
 from leanproxy.store import Store
 from leanproxy.transforms import METHODS, new_optimiser
+from leanproxy.usage import UsageReader
 
 DROP_REQUEST = {"host", "content-length", "connection", "accept-encoding", "x-leanproxy"}
 DROP_RESPONSE = {"content-length", "connection", "transfer-encoding", "keep-alive"}
 REWRITERS = {"v1/messages": rewrite_anthropic, "v1/chat/completions": rewrite_openai}
+USAGE_FIELDS = ("input_new", "cache_read", "cache_write_5m", "cache_write_1h", "output")
 
 
 def _skip_tools_from_env() -> frozenset[str]:
@@ -99,11 +101,21 @@ def _shrink(
     return encoded
 
 
+def _count(reader: UsageReader, stats: dict[str, int]) -> None:
+    usage = reader.result()
+    if usage is None:
+        stats["usage_unknown"] += 1
+        return
+    for name in USAGE_FIELDS:
+        stats[name] += getattr(usage, name)
+
+
 def create_app(config: Config | None = None, client: httpx.AsyncClient | None = None) -> FastAPI:
     config = config or Config()
     http = client or httpx.AsyncClient(timeout=httpx.Timeout(600, connect=10))
     shorten = _new_shortener(config)
     stats = {"requests": 0, "tool_chars_before": 0, "tool_chars_after": 0}
+    stats |= dict.fromkeys((*USAGE_FIELDS, "usage_unknown"), 0)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -119,7 +131,7 @@ def create_app(config: Config | None = None, client: httpx.AsyncClient | None = 
     @app.get("/stats")
     async def read_stats() -> dict[str, int]:
         saved = stats["tool_chars_before"] - stats["tool_chars_after"]
-        # Rough estimate only. M1 replaces this with the provider's usage numbers.
+        # Rough estimate only. The token counts in `stats` are the provider's own numbers.
         return {**stats, "estimated_tokens_saved": saved // 4}
 
     @app.get("/dashboard")
@@ -151,11 +163,21 @@ def create_app(config: Config | None = None, client: httpx.AsyncClient | None = 
             message = f"leanproxy could not reach upstream: {type(error).__name__}"
             return JSONResponse({"error": {"message": message}}, status_code=502)
 
+        # Counting tokens is free, so that reply has none to add up.
+        billed = request.method == "POST" and path != "v1/messages/count_tokens"
+        reader = UsageReader("event-stream" in upstream.headers.get("content-type", ""))
+
         async def relay() -> AsyncIterator[bytes]:
             try:
                 async for chunk in upstream.aiter_raw():
-                    yield chunk
+                    try:
+                        yield chunk
+                    finally:  # also when the agent hangs up right after its last chunk
+                        if billed:
+                            reader.feed(chunk)
             finally:
+                if billed:
+                    _count(reader, stats)
                 await upstream.aclose()
 
         response = StreamingResponse(relay(), status_code=upstream.status_code)
