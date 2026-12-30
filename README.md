@@ -27,7 +27,27 @@ export OPENAI_BASE_URL=http://127.0.0.1:8787/v1
 | `LEAN_ENABLED` | `1` | `0` forwards everything unchanged |
 | `LEAN_SKIP_TOOLS` | `Read,read_file,view` | Tools whose results must stay exact |
 | `LEAN_DISABLE_METHODS` | empty | Shrinking methods to switch off, e.g. `json,paths`. Names: `json`, `noise`, `repeats`, `duplicate`, `paths` |
+| `LEAN_ENABLE_METHODS` | empty | Hiding methods to switch on. Names: `tests`, `logs`, `traces`. See "Hiding methods" |
 | `LEAN_HOST`, `LEAN_PORT` | `127.0.0.1`, `8787` | Listen address |
+
+## Hiding methods
+
+These are **off by default**, until paid benchmark runs show that they save money and break no task.
+Do not use them yet: `leanproxy show`, which gives the agent the full text back, is story 4.3.
+
+| Name | Hides | Always keeps |
+| --- | --- | --- |
+| `tests` | passing tests, if there is a summary | every failure, warning and the summary |
+| `logs` | routine log lines | the first and last 20 lines, every line that looks like trouble |
+| `traces` | library frames in Python and JavaScript traces | the message and your own code |
+
+One note stands where the first hidden line was: `[leanproxy hid 60 lines; full text: leanproxy show
+284c75c9e2b15a36]`. If fewer than 10 lines can go, or the output is unclear, nothing is hidden.
+
+The full text is saved first, in `~/.leanproxy/store`, readable by your user only. It is deleted 24
+hours after it was last sent, the next time leanproxy runs. Tool output can hold secrets, so treat
+that folder as private. If a copy cannot be saved, the full text is sent. In Docker these methods
+stay off, because the agent cannot reach the copies.
 
 ## Develop
 
@@ -82,13 +102,15 @@ The full comparison runs all 20 tasks 3 times on every setup:
 ```bash
 python benchmarks/full.py --model <model> --limit <dollars> --setup no-proxy --setup leanproxy
 python benchmarks/full.py --methods --model <model> --limit <dollars>  # one method off at a time
+python benchmarks/full.py --hiding --model <model> --limit <dollars>   # one hiding method on at a time
 python benchmarks/full.py    # only show the report, free
 ```
 
 If it stops, run the same command again: saved runs are skipped. Use `--rounds 2` to pay less.
 After a change in leanproxy, add `--since 2027-01-11` to both commands, or old runs count too.
-`--methods` compares with the `leanproxy` runs of the first command. It runs each task once, so a
-small difference can be luck.
+`--methods` and `--hiding` compare with the `leanproxy` runs of the first command. They run each task
+once, so a small difference can be luck. `--hiding` has to wait for `leanproxy show` (story 4.3), and
+leanproxy must also be installed outside this folder, because the agent cannot see this folder.
 
 To compare another proxy, start it with `http://127.0.0.1:8790` as its provider address, then add
 `--setup name=http://127.0.0.1:<its port>`. The agent can run any command on your computer: this
@@ -110,5 +132,6 @@ is not a sandbox. It may not have pytest.
   by `12:text` lines. Hits whose path contains a space are left as they are.
 - If an agent removes or summarises old turns but keeps later ones, a pointer in a kept turn
   turns back into the full text. That changes a kept turn, which newer Claude models may reject.
+- Every hidden line in one tool result is counted in one note, at the place of the first one.
 - Savings on `/stats` are a characters/4 estimate, not billed tokens.
 - There is no access control. Do not expose the port to a network.

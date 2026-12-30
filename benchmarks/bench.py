@@ -9,7 +9,9 @@ For free test runs on NVIDIA, put your key in NVIDIA_API_KEY, use --nvidia and l
 Give more than one --setup or task to run them all. A setup is no-proxy, leanproxy (started for
 you), or name=http://127.0.0.1:<port> for another proxy that is already running and sends its
 requests to http://127.0.0.1:8790 (the meter). leanproxy-no-<method> is leanproxy with that one
-shrinking method off, for example leanproxy-no-paths.
+shrinking method off, for example leanproxy-no-paths. leanproxy-with-<method> is leanproxy with
+that one hiding method on: tests, logs or traces. For those, install leanproxy outside this
+project too, or the agent cannot run `leanproxy show`.
 
 Every setup ends at the meter: agent -> [proxy] -> meter -> provider. So tokens are counted in
 the same way for all. Only the meter has the real key.
@@ -48,6 +50,7 @@ from tasks import ROOT, check, prepare
 from translate import to_anthropic, to_openai, to_stream
 from waste import tool_results
 
+from leanproxy.hiding import HIDERS
 from leanproxy.prices import cost
 from leanproxy.transforms import METHODS
 
@@ -56,7 +59,10 @@ NVIDIA = "https://integrate.api.nvidia.com"  # free, with a limit on requests pe
 METER_PORT = 8790
 RESULTS = ROOT / "benchmarks" / "results.jsonl"
 TOOLS = "Bash,Read,Edit,Write,Glob,Grep"
-LEANPROXY = {"leanproxy": ""} | {f"leanproxy-no-{name}": name for name in METHODS}
+WITH = "leanproxy-with-"
+LEANPROXY: dict[str, dict[str, str]] = {"leanproxy": {}}  # setup -> its extra settings
+LEANPROXY |= {f"leanproxy-no-{name}": {"LEAN_DISABLE_METHODS": name} for name in METHODS}
+LEANPROXY |= {f"{WITH}{name}": {"LEAN_ENABLE_METHODS": name} for name in HIDERS}
 AGENT = ["claude", "-p", "--bare", "--no-session-persistence", "--strict-mcp-config"]
 AGENT += ["--tools", TOOLS, "--allowedTools", TOOLS]
 COUNTS = ("input_new", "cache_read", "cache_write_5m", "cache_write_1h", "output")
@@ -368,7 +374,7 @@ def address(setup: str, meter_url: str, home: Path) -> Iterator[str]:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
         env = clean_env(home) | {"LEAN_PORT": str(port), "ANTHROPIC_UPSTREAM": meter_url}
-        env["LEAN_DISABLE_METHODS"] = LEANPROXY[setup]
+        env |= LEANPROXY[setup]
         command = [sys.executable, "-m", "leanproxy"]
         quiet = subprocess.DEVNULL
         proxy = subprocess.Popen(command, env=env, stdin=quiet, stdout=quiet, stderr=quiet)
@@ -519,6 +525,9 @@ def main(
         parser.error(f"src/leanproxy/prices.py has no price for {options.model}")
     if not shutil.which(AGENT[0]):
         parser.error(f"{AGENT[0]} is not installed")
+    hides = any(setup.startswith(WITH) for setup in options.setup)
+    if hides and not shutil.which("leanproxy", path=clean_env(ROOT)["PATH"]):
+        parser.error("install leanproxy outside this project: the agent needs `leanproxy show`")
     provider, limit = (NVIDIA, math.inf) if free else (PROVIDER, options.limit)
     spent = 0.0 if free else spent_so_far()
     skip = done(options.model)
