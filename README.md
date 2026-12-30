@@ -77,6 +77,19 @@ python benchmarks/bench.py --nvidia --model qwen/qwen4-35b-a3b --setup no-proxy 
 
 These runs show tokens and passes. Their cost is always zero, so they say nothing about cost.
 
+The full comparison runs all 20 tasks 3 times on every setup:
+
+```bash
+python benchmarks/full.py --model <model> --limit <dollars> --setup no-proxy --setup leanproxy
+python benchmarks/full.py --methods --model <model> --limit <dollars>  # one method off at a time
+python benchmarks/full.py    # only show the report, free
+```
+
+If it stops, run the same command again: saved runs are skipped. Use `--rounds 2` to pay less.
+After a change in leanproxy, add `--since 2027-01-11` to both commands, or old runs count too.
+`--methods` compares with the `leanproxy` runs of the first command. It runs each task once, so a
+small difference can be luck.
+
 To compare another proxy, start it with `http://127.0.0.1:8790` as its provider address, then add
 `--setup name=http://127.0.0.1:<its port>`. The agent can run any command on your computer: this
 is not a sandbox. It may not have pytest.
