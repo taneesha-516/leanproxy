@@ -5,11 +5,12 @@ import os
 from collections.abc import AsyncIterator, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import httpx
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from leanproxy.adapters import rewrite_anthropic, rewrite_openai
 from leanproxy.hiding import HIDERS, hide
@@ -120,6 +121,10 @@ def create_app(config: Config | None = None, client: httpx.AsyncClient | None = 
         saved = stats["tool_chars_before"] - stats["tool_chars_after"]
         # Rough estimate only. M1 replaces this with the provider's usage numbers.
         return {**stats, "estimated_tokens_saved": saved // 4}
+
+    @app.get("/dashboard")
+    async def dashboard() -> FileResponse:
+        return FileResponse(Path(__file__).with_name("dashboard.html"))
 
     @app.api_route("/v1/{rest:path}", methods=["GET", "POST", "DELETE"])
     async def proxy(rest: str, request: Request) -> Response:
