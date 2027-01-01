@@ -386,3 +386,20 @@ def test_the_delay_is_read_from_stats_or_unknown(monkeypatch):
     assert stats({"added_delay_p95_ms": 12.5}) == 12.5
     assert stats({"added_delay_p95_ms": "unknown"}) is None
     assert stats({}) is None
+
+
+def test_a_hiding_setup_needs_leanproxy_where_the_agent_can_run_it(run, provider, monkeypatch):
+    setups = ("leanproxy-with-tests",)
+    real = bench.shutil.which
+    found = []
+    monkeypatch.setattr(
+        bench.shutil,
+        "which",
+        lambda name, **k: found and "x" if name == "leanproxy" else real(name),
+    )
+    with pytest.raises(SystemExit):
+        run(HUNT, setups=setups)
+    assert not provider.seen
+    found.append(1)
+    code, [row] = run(HUNT, setups=setups)
+    assert (code, row["setup"], row["passed"]) == (0, "leanproxy-with-tests", True)

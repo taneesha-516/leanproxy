@@ -9,8 +9,11 @@ For free test runs on NVIDIA, put your key in NVIDIA_API_KEY, use --nvidia and l
 Give more than one --setup or task to run them all. A setup is no-proxy, leanproxy (started for
 you), or name=http://127.0.0.1:<port> for another proxy that is already running and sends its
 requests to http://127.0.0.1:8790 (the meter). leanproxy-no-<method> is leanproxy with that one
-shrinking method off, for example leanproxy-no-paths. leanproxy-routing is leanproxy that sends
-simple steps to the cheaper model you name with --cheap.
+shrinking method off, for example leanproxy-no-paths. leanproxy-with-<method> is leanproxy with
+that one hiding method on: tests, logs or traces. For those, install leanproxy outside this
+project too, or the agent cannot run `leanproxy show`.
+leanproxy-routing is leanproxy that sends simple steps to the cheaper model you name with
+--cheap.
 
 Every setup ends at the meter: agent -> [proxy] -> meter -> provider. So tokens are counted in
 the same way for all. Only the meter has the real key.
@@ -49,6 +52,7 @@ from tasks import ROOT, check, prepare
 from translate import to_anthropic, to_openai, to_stream
 from waste import tool_results
 
+from leanproxy.hiding import HIDERS
 from leanproxy.prices import cost
 from leanproxy.router import CHEAP_MODELS
 from leanproxy.transforms import METHODS
@@ -59,8 +63,10 @@ METER_PORT = 8790
 RESULTS = ROOT / "benchmarks" / "results.jsonl"
 TOOLS = "Bash,Read,Edit,Write,Glob,Grep"
 ROUTING = "leanproxy-routing"
+WITH = "leanproxy-with-"
 LEANPROXY: dict[str, dict[str, str]] = {"leanproxy": {}, ROUTING: {}}  # setup -> extra settings
 LEANPROXY |= {f"leanproxy-no-{name}": {"LEAN_DISABLE_METHODS": name} for name in METHODS}
+LEANPROXY |= {f"{WITH}{name}": {"LEAN_ENABLE_METHODS": name} for name in HIDERS}
 AGENT = ["claude", "-p", "--bare", "--no-session-persistence", "--strict-mcp-config"]
 AGENT += ["--tools", TOOLS, "--allowedTools", TOOLS]
 # The settings of story 5.2. No other code reads them yet.
@@ -551,6 +557,9 @@ def main(
             parser.error("leanproxy cannot route yet: story 5.2 comes first")
     if not shutil.which(AGENT[0]):
         parser.error(f"{AGENT[0]} is not installed")
+    hides = any(setup.startswith(WITH) for setup in options.setup)
+    if hides and not shutil.which("leanproxy", path=clean_env(ROOT)["PATH"]):
+        parser.error("install leanproxy outside this project: the agent needs `leanproxy show`")
     provider, limit = (NVIDIA, math.inf) if free else (PROVIDER, options.limit)
     spent = 0.0 if free else spent_so_far()
     skip = done(options.model)
