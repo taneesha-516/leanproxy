@@ -10,6 +10,7 @@ from pathlib import Path
 import bench
 import full
 import pytest
+from publish import private
 from task_list import TASKS
 
 from leanproxy.prices import cost
@@ -157,6 +158,8 @@ def test_a_run_saves_tokens_cost_pass_and_time(run):
     assert (row["input_new"], row["cache_read"], row["output"]) == (200_000, 0, 20_000)
     assert (row["cache_write_5m"], row["cache_write_1h"]) == (400_000, 200_000)
     assert row["seconds"] > 0
+    assert row["code"] == bench.code_version()
+    assert private(json.dumps(row)) == []
 
 
 def test_a_reply_that_is_not_a_stream_is_counted_too(run, provider):
@@ -245,8 +248,8 @@ def test_a_crash_and_a_timeout_are_fails_with_their_cost(run, action, note):
 
 
 def test_a_request_the_agent_gave_up_on_is_still_paid_for(run, provider):
-    provider.delay = 5
-    _, [row] = run(HUNT, action="hang-up", seconds="3")
+    provider.delay = 9  # longer than the agent waits
+    _, [row] = run(HUNT, action="hang-up", seconds="6")
     assert row["note"] == "timeout" and row["cost"] == pytest.approx(PRICE)
 
 

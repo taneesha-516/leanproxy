@@ -125,6 +125,16 @@ python benchmarks/full.py --model <model> --cheap <model> --limit <dollars> --se
 The report shows it on its own line and says if it is worth using. It cannot run yet: leanproxy
 only has the rule ([docs/routing.md](docs/routing.md)), and nothing calls it.
 
+To let other people check the final results, write them to `benchmarks/published.jsonl` and
+`published.txt`. The command stops if a line may hold a key, an email address, message text or a
+path from your computer. Look at both files before you commit them.
+
+```bash
+python benchmarks/full.py --publish --since <first day of the final run>
+```
+
+The steps for those people are in [docs/run-our-benchmark.md](docs/run-our-benchmark.md).
+
 To compare another proxy, start it with `http://127.0.0.1:8790` as its provider address, then add
 `--setup name=http://127.0.0.1:<its port>`. The agent can run any command on your computer: this
 is not a sandbox. It may not have pytest.

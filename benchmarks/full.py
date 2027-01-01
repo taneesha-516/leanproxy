@@ -4,6 +4,8 @@ python benchmarks/full.py --model <model> --limit <dollars> --setup <setup>...  
 python benchmarks/full.py --methods --model <model> --limit <dollars>           # SPENDS MONEY
 python benchmarks/full.py --hiding --model <model> --limit <dollars>            # SPENDS MONEY
 python benchmarks/full.py                                                       # free: report only
+python benchmarks/full.py --published                    # free: report of the published results
+python benchmarks/full.py --publish --since <date>       # free: write the files to publish
 
 --methods runs leanproxy with one shrinking method off at a time, once for each task.
 --hiding runs leanproxy with one hiding method on at a time, once for each task.
@@ -12,6 +14,7 @@ After a change in leanproxy, add --since <date> so that older runs do not count.
 """
 
 import argparse
+import json
 import sys
 from collections import Counter, defaultdict
 from datetime import date
@@ -19,6 +22,7 @@ from statistics import mean
 from typing import Any
 
 import bench
+from publish import PUBLISHED, private
 from task_list import TASKS
 from trial import money
 
@@ -66,6 +70,54 @@ def comparison(setups: dict[str, list[Row]], rounds: int) -> list[str]:
     short = [f"{setup} has {len(rows)}" for setup, rows in setups.items() if len(rows) < full]
     if short:
         out.append(f"NOT COMPLETE, do not compare yet. Of {full} runs: {', '.join(short)}.")
+    return out
+
+
+def where_we_lose(setups: dict[str, list[Row]], rounds: int) -> list[str]:
+    """Every task where leanproxy cost more or passed less than another setup."""
+    by_task: dict[str, dict[str, list[Row]]] = defaultdict(lambda: defaultdict(list))
+    for setup, rows in setups.items():
+        for row in rows:
+            by_task[setup][row["task"]].append(row)
+    others = [setup for setup in setups if setup not in bench.LEANPROXY]
+    if "leanproxy" not in setups or not others:
+        return []
+    losses, unsure = [], []
+    for task in TASKS:
+        ours = by_task["leanproxy"][task]
+        for setup in others:
+            theirs = by_task[setup][task]
+            if ours and theirs:
+                mine, other = (mean(row["passed"] for row in rows) for rows in (ours, theirs))
+                if mine < other:
+                    counts = [f"{sum(r['passed'] for r in x)}/{len(x)}" for x in (ours, theirs)]
+                    losses.append(f"  {task}: passed {counts[0]}, {setup} {counts[1]}")
+                a, b = known_cost(ours), known_cost(theirs)
+                if a and b and mean(a) > mean(b):
+                    prices = f"{money(mean(a))} per run, {setup} {money(mean(b))}"
+                    losses.append(f"  {task}: cost {prices}")
+            if any(len(known_cost(rows)) < rounds for rows in (ours, theirs)):
+                unsure.append(f"  {task} with {setup}")
+    out = ["", "Where leanproxy lost:", *(losses or ["  no task in these runs"])]
+    if unsure:
+        out += ["Not enough runs with a known cost to be sure:", *unsure]
+    return out
+
+
+def all_runs(rows: list[Row], counted: list[Row]) -> list[str]:
+    """Nothing is hidden: how many runs there are, and why some are not in the tables."""
+    failed = sum(not row["passed"] for row in counted)
+    unfair = sum(any(n in UNFAIR for n in row["note"].split(", ")) for row in rows)
+    extra = len(rows) - len(counted) - unfair
+    total = f"All saved runs: {len(rows)}. In the tables: {len(counted)}, {failed} failed."
+    out = ["", total]
+    if unfair or extra:
+        out.append(f"Left out: {unfair} that the benchmark itself cut short, {extra} extra.")
+    codes = sorted({r.get("code", "unknown") for r in counted if r["setup"] in bench.LEANPROXY})
+    if codes:
+        out.append(f"Version of the leanproxy code: {', '.join(codes)}")
+    if len(codes) > 1 or any(code == "unknown" or "-changed" in code for code in codes):
+        out.append("NOT FINAL: final runs must all use one saved version of the code.")
     return out
 
 
@@ -135,17 +187,39 @@ def routing(setups: dict[str, list[Row]]) -> list[str]:
 
 def report(rows: list[Row], rounds: int = 3) -> str:
     models: dict[str, dict[str, list[Row]]] = defaultdict(lambda: defaultdict(list))
-    for row in chosen(rows, rounds):
+    counted = chosen(rows, rounds)
+    for row in counted:
         models[row["model"]][row["setup"]].append(row)
     out = []
     for model, setups in models.items():
         compared = {k: v for k, v in setups.items() if not k.startswith((WITHOUT, bench.WITH))}
         out += [f"Comparison with {model}", *comparison(compared, rounds)]
+        out += where_we_lose(compared, rounds)
+        out += all_runs(
+            [row for row in rows if row["model"] == model],
+            [row for row in counted if row["model"] == model],
+        )
         out += [*waste(setups.get("leanproxy", [])), *methods(setups), *routing(setups), ""]
     unknown = [f"  {r['id']} {r['setup']} {r['task']}" for r in rows if r["cost"] is None]
     if unknown:
         out += ["Cost unknown, so not in the costs above:", *unknown]
     return "\n".join(out).strip() or "No runs are saved yet."
+
+
+def publish(rows: list[Row], rounds: int) -> int:
+    """Write the results and their report, unless something in them looks private."""
+    lines = "".join(json.dumps(row) + "\n" for row in rows)
+    if problems := private(lines):
+        print("Not published. These lines need a look first:", *problems, sep="\n")
+        return 1
+    if not rows:
+        print("No runs are saved yet.")
+        return 1
+    PUBLISHED.write_text(lines, encoding="utf-8", newline="\n")
+    text = report(rows, rounds) + "\n"
+    PUBLISHED.with_suffix(".txt").write_text(text, encoding="utf-8", newline="\n")
+    print(text + f"\nWritten: {PUBLISHED} and {PUBLISHED.with_suffix('.txt')}")
+    return 0
 
 
 def main(args: list[str]) -> int:
@@ -157,7 +231,18 @@ def main(args: list[str]) -> int:
     parser.add_argument("--methods", action="store_true", help="one method off at a time")
     parser.add_argument("--hiding", action="store_true", help="one hiding method on at a time")
     parser.add_argument("--since", type=date.fromisoformat, help="ignore runs before this date")
+    free = parser.add_mutually_exclusive_group()
+    free.add_argument("--published", action="store_true", help="report the published results")
+    free.add_argument("--publish", action="store_true", help="write the files to publish")
     own, rest = parser.parse_known_args(args)
+    if (own.published or own.publish) and (rest or own.methods or own.hiding):
+        parser.error("--published and --publish only read saved runs: leave out the rest")
+    if own.published:
+        if not PUBLISHED.exists():
+            parser.error("no results are published yet")
+        lines = PUBLISHED.read_text(encoding="utf-8").splitlines()
+        print(report([json.loads(line) for line in lines], own.rounds or 3))
+        return 0
 
     def saved() -> list[Row]:
         since = own.since.isoformat() if own.since else ""
@@ -167,6 +252,8 @@ def main(args: list[str]) -> int:
         rows = [row for row in saved() if row["model"] == model]
         return Counter((row["task"], row["setup"]) for row in chosen(rows, rounds))
 
+    if own.publish:
+        return publish(saved(), own.rounds or 3)
     rounds = own.rounds or (1 if (own.methods or own.hiding) and rest else 3)
     code = 0
     if rest:
