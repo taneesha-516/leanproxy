@@ -126,7 +126,12 @@ def test_private_text_is_never_published_or_shown(files, capsys, more):
 
 @pytest.mark.parametrize(
     "args",
-    [["--publish", "--limit", "5"], ["--published", "--methods"], ["--publish", "--published"]],
+    [
+        ["--publish", "--limit", "5"],
+        ["--published", "--methods"],
+        ["--publish", "--hiding"],
+        ["--publish", "--published"],
+    ],
 )
 def test_publishing_never_starts_a_run(files, monkeypatch, args):
     monkeypatch.setattr(bench, "main", lambda *_: pytest.fail("started a run"))

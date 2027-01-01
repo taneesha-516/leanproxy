@@ -113,6 +113,19 @@ def test_no_routing_advice_without_enough_real_routing():
     assert "Routing" not in full.report(plain)
 
 
+def test_a_hiding_method_is_compared_with_normal_leanproxy():
+    rows = every("leanproxy", 0.11) + every("leanproxy-with-logs", 0.1)
+    rows += every("leanproxy-with-tests", 0.05)
+    for one in rows:
+        one["passed"] = one["task"] != FIRST or one["setup"] != "leanproxy-with-tests"
+    lines = table(rows)
+    assert ["logs", "20", "+10.0%", "keep", "-"] in lines
+    assert ["tests", "20", "+120.0%", "off", FIRST] in lines
+    assert ["traces", "0", "unknown", "unknown", "-"] in lines
+    assert not any(line and line[0] == "json" for line in lines)
+    assert not any("leanproxy-with-logs" in line for line in lines)  # not in the comparison
+
+
 def test_free_runs_give_no_advice():
     rows = every("leanproxy", 0.0) + every("leanproxy-no-json", 0.0)
     assert ["json", "20", "unknown", "unknown", "-"] in table(rows)
