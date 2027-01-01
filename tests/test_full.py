@@ -79,6 +79,52 @@ def test_each_method_shows_its_worth_and_the_tasks_it_breaks():
     assert ["duplicate", "0", "unknown", "unknown", "-"] in lines
 
 
+def with_routing(cost: float, failed: int, steps: int = 5, times: int = 3) -> list[dict]:
+    rows = every("leanproxy-routing", cost, times)
+    for i, one in enumerate(rows):
+        one |= {"passed": i >= failed, "cheap_model": "small", "cheap_requests": steps}
+    return rows
+
+
+def test_routing_has_its_own_line_and_changes_no_other():
+    plain = every("leanproxy", 0.1, 3)
+    lines = table(plain + with_routing(0.05, 2))
+    assert ["leanproxy-routing", "58/60", "$3.0000", "$0.0500", "-"] in lines
+    assert all(line in lines for line in table(plain))
+
+
+@pytest.mark.parametrize(
+    ("cost", "failed", "advice"),
+    [(0.05, 2, "worth using"), (0.05, 3, "an experiment"), (0.11, 0, "an experiment")],
+)
+def test_routing_is_an_experiment_if_it_costs_or_fails_more(cost, failed, advice):
+    text = full.report(every("leanproxy", 0.1, 3) + with_routing(cost, failed))
+    assert advice in text and "300 steps to small" in text
+
+
+def test_no_routing_advice_without_enough_real_routing():
+    plain = every("leanproxy", 0.1, 3)
+    assert "say nothing" in full.report(plain + with_routing(0.05, 0, steps=0))
+    assert "No advice yet" in full.report(plain + with_routing(0.05, 0, times=2))
+    unknown = with_routing(0.05, 0)
+    unknown[0]["cost"] = None
+    assert "No advice yet" in full.report(plain + unknown)
+    assert "Routing" not in full.report(plain)
+
+
+def test_a_hiding_method_is_compared_with_normal_leanproxy():
+    rows = every("leanproxy", 0.11) + every("leanproxy-with-logs", 0.1)
+    rows += every("leanproxy-with-tests", 0.05)
+    for one in rows:
+        one["passed"] = one["task"] != FIRST or one["setup"] != "leanproxy-with-tests"
+    lines = table(rows)
+    assert ["logs", "20", "+10.0%", "keep", "-"] in lines
+    assert ["tests", "20", "+120.0%", "off", FIRST] in lines
+    assert ["traces", "0", "unknown", "unknown", "-"] in lines
+    assert not any(line and line[0] == "json" for line in lines)
+    assert not any("leanproxy-with-logs" in line for line in lines)  # not in the comparison
+
+
 def test_free_runs_give_no_advice():
     rows = every("leanproxy", 0.0) + every("leanproxy-no-json", 0.0)
     assert ["json", "20", "unknown", "unknown", "-"] in table(rows)

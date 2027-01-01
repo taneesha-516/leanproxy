@@ -154,3 +154,10 @@ def test_grouping_is_shorter_and_can_be_undone(text):
 )
 def test_other_text_is_not_grouped(text):
     assert group_paths(text) == text
+
+
+def test_a_bug_in_a_hiding_method_leaves_the_text_alone():
+    def broken(text: str) -> str:
+        raise ValueError
+
+    assert new_optimiser({}, shorten=broken)("a\nb") == "a\nb"

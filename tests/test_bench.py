@@ -168,7 +168,7 @@ def test_every_setup_gets_the_same_start_and_its_own_route(run, provider, monkey
     routes = []
     real = bench.address
 
-    def spy(setup, meter_url, home):
+    def spy(setup, meter_url, home, *models):
         routes.append((setup, meter_url))
         return real(setup, meter_url, home)
 
@@ -289,6 +289,62 @@ def test_another_model_or_a_stranger_is_refused(provider):
     assert provider.seen == []
 
 
+CHEAP = "claude-haiku-5-5"
+
+
+def test_routing_may_use_the_cheap_model_and_pays_its_price(provider):
+    meter = bench.Meter(0, bench.PROVIDER, KEY, "claude-opus-5-6", 9, 0)
+    threading.Thread(target=meter.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{meter.server_port}/v1/messages"
+
+    def ask(run, model):
+        return bench.httpx.post(url, json={"model": model}, headers={"x-api-key": run.token})
+
+    provider.reply = 200, stream({"input_tokens": 50_000, "output_tokens": 1_000})
+    try:
+        routed = meter.begin(CHEAP)
+        answers = [ask(routed, m).status_code for m in ("claude-opus-5-6", CHEAP, MODEL, "", None)]
+        assert answers == [200, 200, 403, 403, 403]
+        assert (routed.requests, routed.cheap_requests) == (2, 1)
+        # By hand: 0.05 x $4 + 0.001 x $20 on Opus, 0.05 x $0.10 + 0.001 x $0.50 on Haiku
+        assert routed.cost == pytest.approx(0.22 + 0.0055)
+        assert ask(meter.begin(), CHEAP).status_code == 403  # no other setup may use it
+    finally:
+        meter.shutdown()
+        meter.server_close()
+
+
+def test_only_the_routing_setup_gets_the_two_models(monkeypatch, tmp_path):
+    seen = {}
+
+    def start(command, env, **more):
+        seen.update(env)
+        raise OSError
+
+    monkeypatch.setattr(bench.subprocess, "Popen", start)
+    for setup in ("leanproxy", bench.ROUTING):
+        seen.clear()
+        with pytest.raises(OSError), bench.address(setup, "http://x", tmp_path, "strong", "cheap"):
+            pass
+        pair = (seen.get("LEAN_STRONG_MODEL"), seen.get("LEAN_CHEAP_MODEL"))
+        assert pair == (("strong", "cheap") if setup == bench.ROUTING else (None, None))
+
+
+def test_routing_runs_are_saved_with_their_cheap_model(run, provider, monkeypatch):
+    with pytest.raises(SystemExit):
+        run(HUNT, setups=(bench.ROUTING,))  # no --cheap
+    monkeypatch.setattr(bench, "routing_is_built", lambda: True)
+    real = bench.main
+    monkeypatch.setattr(bench, "main", lambda args: real(["--cheap", CHEAP, *args]))
+    _, rows = run(HUNT, setups=("leanproxy", bench.ROUTING))
+    assert [row.get("cheap_model") for row in rows] == [None, CHEAP]
+    assert [row.get("cheap_requests") for row in rows] == [None, 0]
+    monkeypatch.setattr(bench, "routing_is_built", lambda: False)
+    with pytest.raises(SystemExit):
+        run(HUNT, setups=(bench.ROUTING,))
+    assert len(provider.seen) == 2
+
+
 def test_no_secret_is_saved_or_shown(run, capfd):
     run(HUNT, setups=("no-proxy", "leanproxy"), action="crash")
     shown = "".join(capfd.readouterr()) + bench.RESULTS.read_text(encoding="utf-8")
@@ -330,3 +386,20 @@ def test_the_delay_is_read_from_stats_or_unknown(monkeypatch):
     assert stats({"added_delay_p95_ms": 12.5}) == 12.5
     assert stats({"added_delay_p95_ms": "unknown"}) is None
     assert stats({}) is None
+
+
+def test_a_hiding_setup_needs_leanproxy_where_the_agent_can_run_it(run, provider, monkeypatch):
+    setups = ("leanproxy-with-tests",)
+    real = bench.shutil.which
+    found = []
+    monkeypatch.setattr(
+        bench.shutil,
+        "which",
+        lambda name, **k: found and "x" if name == "leanproxy" else real(name),
+    )
+    with pytest.raises(SystemExit):
+        run(HUNT, setups=setups)
+    assert not provider.seen
+    found.append(1)
+    code, [row] = run(HUNT, setups=setups)
+    assert (code, row["setup"], row["passed"]) == (0, "leanproxy-with-tests", True)
